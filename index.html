@@ -2,6 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://*.supabase.co; connect-src 'self' https://*.supabase.co; base-uri 'none'; form-action 'none'">
 <title>LoteSmart</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -70,9 +71,6 @@ td .mono, td.mono { white-space: nowrap }
 .side-foot { margin-top: auto; border-top: 1px solid var(--side-active); padding: 12px 10px 0; display: flex; flex-direction: column; gap: 8px; font-size: .8rem }
 .side-foot button { background: transparent; border: 1px solid var(--side-active); color: var(--side-ink); border-radius: 8px; padding: 7px 10px; cursor: pointer; text-align: left; display: flex; gap: 8px; align-items: center }
 .side-foot button:hover { background: var(--side-active) }
-.conn { display: flex; align-items: center; gap: 6px; color: var(--side-muted) }
-.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--side-muted) }
-.dot.ok { background: #3ED39C } .dot.bad { background: #FF7F6B }
 
 .main { min-width: 0; padding-block: 24px 48px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)) }
 .wrap { max-width: 1240px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px }
@@ -215,6 +213,7 @@ tr.off td { color: var(--muted) }
 
 /* Toast */
 .toasts { position: fixed; right: max(16px, env(safe-area-inset-right, 0px)); bottom: max(16px, env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; gap: 8px; z-index: 80; max-width: min(420px, calc(100% - 32px)) }
+body.sin-costos .col-costo { display: none !important }
 .toast { background: var(--ink); color: var(--bg); padding: 11px 14px; border-radius: 9px; box-shadow: var(--shadow); font-weight: 500; display: flex; gap: 10px; align-items: flex-start }
 .toast.bad { background: var(--red); color: #fff }
 .loading { padding: 28px; text-align: center; color: var(--muted) }
@@ -272,9 +271,15 @@ body.auth-mode .side, body.auth-mode .topbar, body.auth-mode .scrim { display: n
 .rep-kpis div { display: flex; flex-direction: column; gap: 2px; background: var(--surface-2); border-radius: 8px; padding: 10px 12px }
 .rep-kpis b { font-family: var(--f-display); font-size: 1.3rem; font-variant-numeric: tabular-nums }
 .rep-kpis small { font-size: .76rem }
+.pager { display: flex; gap: 10px; align-items: center; justify-content: flex-end; flex-wrap: wrap; padding: 10px 16px; border-top: 1px solid var(--line); font-size: .85rem }
+.pager:empty { display: none }
+th .sort { all: unset; cursor: pointer }
+th .sort:focus-visible { outline: 2px solid var(--accent) }
+th[aria-sort="ascending"] .sort::after { content: " ▲" } th[aria-sort="descending"] .sort::after { content: " ▼" }
 .rep-table tfoot td { font-weight: 700; border-top: 2px solid var(--line); background: var(--surface-2) }
 .rep-foot { padding: 10px 18px; font-size: .8rem; border-top: 1px solid var(--line) }
 .print-only { display: none }
+.doc { display: none }
 
 /* Gráficas */
 .chart { margin: 0; padding: 4px 18px 18px; display: flex; flex-direction: column; gap: 10px }
@@ -308,6 +313,14 @@ body.auth-mode .side, body.auth-mode .topbar, body.auth-mode .scrim { display: n
   .card { box-shadow: none } .print-only { display: block } .hide-sm { display: table-cell !important }
   .rep-brand { width: 100%; font-size: .8rem; color: var(--muted); border-bottom: 1px solid var(--line); padding-bottom: 6px; margin-bottom: 4px }
   table { font-size: 9pt } th, td { padding: 5px 7px } tr { break-inside: avoid } .chart { break-inside: avoid }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact }
+  .pager { display: none !important }
+  .grid-2 { grid-template-columns: minmax(0, 1fr) }
+  body.imprime-doc .app { display: none !important }
+  body.imprime-doc .doc { display: block; color: #111 }
+  .doc header { display: flex; justify-content: space-between; border-bottom: 2px solid #111; padding-bottom: 6px; font-size: 13pt }
+  .doc-cancel { border: 2px solid #C23A26; color: #C23A26; padding: 6px 10px; font-weight: 700 }
+  .doc tfoot td { font-weight: 700; border-top: 2px solid #111 }
   @page { margin: 14mm }
 }
 
@@ -410,13 +423,18 @@ const icon = (n) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const money = (n) => new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' }).format(Number(n || 0));
+const money = (n) => n === null ? '—' : new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' }).format(Number(n || 0));
 const int = (n) => new Intl.NumberFormat('es-MX').format(Number(n || 0));
 const fecha = (d) => d ? new Date(d.length === 10 ? d + 'T12:00:00' : d).toLocaleDateString('es-MX', { day: '2-digit', month: 'short', year: 'numeric' }) : '—';
 const fechaHora = (d) => d ? new Date(d).toLocaleString('es-MX', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—';
 const cadCorta = (d) => d ? d.slice(8, 10) + '/' + d.slice(5, 7) + '/' + d.slice(0, 4) : '';
 const limpia = (t) => String(t || '').replace(/[,()*%"\\:]/g, ' ').trim();
 const pl = (n, uno, varios) => `${int(n)} ${Number(n) === 1 ? uno : varios}`;
+// Fechas en la zona horaria de la operación, igual que la base de datos (México ya no usa horario de verano: UTC-6).
+const ZONA = 'America/Mexico_City';
+const hoyISO = () => new Intl.DateTimeFormat('en-CA', { timeZone: ZONA, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+const sumaDias = (iso, n) => { const d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+const inicioDia = (iso) => iso + 'T00:00:00-06:00';
 const debounce = (fn, ms = 280) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
 const store = {
   get(k, d) { try { const v = localStorage.getItem('lotesmart.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
@@ -457,7 +475,7 @@ function traduceError(body, status) {
   if (code === '23505') return 'Ese valor ya existe y debe ser único.';
   if (code === '23503') return 'El registro está relacionado con otros datos y no se puede eliminar.';
   if (code === '22P02' || code === '22007' || code === '22008') return 'Algún dato no tiene el formato correcto. Revisa números y fechas.';
-  if (code === 'PGRST202') return 'La base de datos no tiene las funciones de LoteSmart. Ejecuta el script SQL en Supabase.';
+  if (code === 'PGRST202') return 'A la base de datos le falta una función de LoteSmart. Ejecuta sql/actualizacion_06_seguridad_historial.sql en el SQL Editor de Supabase.';
   if (code === '42P01' || code === 'PGRST205') return 'No se encontraron las tablas de LoteSmart. Ejecuta el script SQL en Supabase.';
   if (code === '42501') return 'Sin permiso para esta operación. Revisa que ejecutaste la sección de seguridad del script.';
   return raw || `Error ${status} al comunicarse con Supabase.`;
@@ -467,12 +485,18 @@ const MSG_AUTH = [
   [/invalid login credentials|invalid_credentials|invalid_grant/i, 'Correo o contraseña incorrectos.'],
   [/email not confirmed|email_not_confirmed/i, 'Tu correo aún no está confirmado. Abre el enlace que te llegó por correo y vuelve a intentar.'],
   [/already registered|user_already_exists|already been registered/i, 'Ya existe una cuenta con ese correo. Inicia sesión.'],
-  [/password should be at least|weak_password/i, 'La contraseña debe tener al menos 6 caracteres.'],
+  [/password should be at least|weak_password/i, 'La contraseña es demasiado corta o débil. Usa al menos 8 caracteres.'],
   [/signups not allowed|signup_disabled/i, 'El registro de cuentas está desactivado. Pide a un administrador que te dé de alta.'],
   [/rate limit|over_email_send_rate_limit|too many/i, 'Demasiados intentos. Espera un minuto y vuelve a intentar.'],
   [/unable to validate email|invalid email|email_address_invalid/i, 'El correo no es válido.'],
   [/refresh token/i, 'Tu sesión expiró. Vuelve a iniciar sesión.']
 ];
+const MIN_PASS = 8;
+// Contraseña temporal generada con el generador criptográfico del navegador.
+function claveTemporal(largo = 12) {
+  const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
+  return [...crypto.getRandomValues(new Uint32Array(largo))].map((n) => abc[n % abc.length]).join('');
+}
 const auth = {
   session: store.get('session', null),
   get user() { return this.session && this.session.user; },
@@ -495,10 +519,11 @@ const auth = {
         headers: { apikey: cfg.key, 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) },
         body: body === undefined ? undefined : JSON.stringify(body)
       });
-    } catch { throw new ApiError('No se pudo conectar con Supabase. Revisa tu internet y la URL del proyecto.'); }
+    } catch { throw Object.assign(new ApiError('No se pudo conectar con Supabase. Revisa tu internet y la URL del proyecto.'), { red: true }); }
     const text = await res.text(); let data = {};
     try { data = text ? JSON.parse(text) : {}; } catch {}
     if (!res.ok) {
+      if (res.status >= 500 || res.status === 429) throw Object.assign(new ApiError(res.status === 429 ? 'Demasiados intentos. Espera un minuto y vuelve a intentar.' : 'Supabase no respondió bien. Espera un momento y vuelve a intentar.'), { red: true });
       const raw = [data.error_code, data.code, data.error, data.msg, data.message, data.error_description].filter(Boolean).join(' ');
       const hit = MSG_AUTH.find(([re]) => re.test(raw));
       if (res.status === 401 && !hit) throw new ApiError('La clave de Supabase no es válida. Revisa la anon key en Conexión.');
@@ -508,16 +533,48 @@ const auth = {
   },
   async entrar(email, password) { this.guardar(await this.llamar('token?grant_type=password', { email, password })); },
   // Crea la cuenta de otra persona (lo usa el administrador). No cambia la sesión actual.
+  // Primero usa la función de servidor "crear-usuario", que permite cerrar el registro
+  // público. Si no está instalada, usa el registro público.
   async crearCuenta(email, password, nombre) {
-    const d = await this.llamar('signup', { email, password, data: { nombre } });
+    let res = null;
+    try {
+      res = await fetch(cfg.url.replace(/\/+$/, '') + '/functions/v1/crear-usuario', { method: 'POST',
+        headers: { apikey: cfg.key, Authorization: 'Bearer ' + this.session.access_token, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password, nombre }) });
+    } catch {}
+    if (res && res.status !== 404) {
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok) throw new ApiError(j.error || `No se pudo crear la cuenta (${res.status}).`);
+      return { lista: true, confirmar: false };
+    }
+    const d = await this.llamar('signup', { email, password, data: { nombre, cambiar_password: true } });
     const u = d.user || d;
     return { lista: !!(d.access_token || (u && (u.email_confirmed_at || u.confirmed_at))), confirmar: !d.access_token };
   },
   async recuperar(email) { await this.llamar('recover', { email }); },
-  async renovar() {
+  renovando: null,
+  renovar() {
+    // Varias peticiones a la vez comparten una sola renovación del token.
+    if (!this.renovando) this.renovando = this._renovar().finally(() => { this.renovando = null; });
+    return this.renovando;
+  },
+  async _renovar() {
     if (!this.session) throw new ApiError('Inicia sesión.');
     try { this.guardar(await this.llamar('token?grant_type=refresh_token', { refresh_token: this.session.refresh_token })); }
-    catch (e) { this.limpiar(); throw new ApiError('Tu sesión expiró. Vuelve a iniciar sesión.'); }
+    catch (e) {
+      if (e.red) throw e;   // sin conexión: la sesión se conserva
+      this.limpiar(); throw new ApiError('Tu sesión expiró. Vuelve a iniciar sesión.');
+    }
+  },
+  async cambiarCuenta(body) {
+    let res;
+    try {
+      res = await fetch(cfg.url.replace(/\/+$/, '') + '/auth/v1/user', { method: 'PUT',
+        headers: { apikey: cfg.key, Authorization: 'Bearer ' + this.session.access_token, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    } catch { throw new ApiError('No se pudo conectar con Supabase. Revisa tu internet.'); }
+    if (!res.ok) throw new ApiError(body.password ? `No se pudo guardar. La contraseña debe tener al menos ${MIN_PASS} caracteres y ser distinta a la actual.` : 'No se pudo guardar el nombre.');
+    const user = await res.json().catch(() => null);
+    if (this.session && user && user.id) { this.session.user = user; store.set('session', this.session); }
   },
   async salir() {
     const t = this.session && this.session.access_token;
@@ -545,7 +602,7 @@ async function cargarPerfil() {
 async function req(path, opts = {}, reintento = false) {
   if (!cfg.url || !cfg.key) throw new ApiError('Configura la conexión con Supabase.');
   if (!auth.session) throw new SesionExpirada('Inicia sesión para continuar.');
-  if (auth.session.expires_at - Date.now() / 1000 < 60) await auth.renovar().catch((e) => { throw new SesionExpirada(e.message); });
+  if (auth.session.expires_at - Date.now() / 1000 < 60) await auth.renovar().catch((e) => { throw e.red ? e : new SesionExpirada(e.message); });
   let res;
   try {
     res = await fetch(cfg.url.replace(/\/+$/, '') + '/rest/v1/' + path, {
@@ -553,7 +610,6 @@ async function req(path, opts = {}, reintento = false) {
       headers: { apikey: cfg.key, Authorization: 'Bearer ' + auth.session.access_token, 'Content-Type': 'application/json', Accept: 'application/json', ...(opts.headers || {}) }
     });
   } catch (e) {
-    setConn(false);
     throw new ApiError('No se pudo conectar con Supabase. Revisa tu internet y la URL del proyecto.');
   }
   const text = await res.text();
@@ -564,27 +620,46 @@ async function req(path, opts = {}, reintento = false) {
     auth.limpiar(); setTimeout(() => router('Tu sesión expiró. Vuelve a iniciar sesión.'), 0);
     throw new SesionExpirada('Tu sesión expiró. Vuelve a iniciar sesión.');
   }
-  if (!res.ok) throw new ApiError(traduceError(data, res.status));
-  setConn(true);
+  if (!res.ok) throw Object.assign(new ApiError(traduceError(data, res.status)), { status: res.status });
+  if (opts.conTotal) {
+    const t = Number(((res.headers.get('content-range') || '').split('/')[1]));
+    return { rows: data || [], total: Number.isFinite(t) ? t : (data || []).length };
+  }
   return data;
 }
+const LOTE_API = 1000;   // Supabase entrega como máximo estas filas por petición
+const consulta = ({ select = '*', where = [], or = null, order = null } = {}) => {
+  const q = ['select=' + encodeURIComponent(select)];
+  for (const [col, op, val] of where) q.push(encodeURIComponent(col) + '=' + encodeURIComponent(op + '.' + val));
+  if (or && or.length) q.push('or=' + encodeURIComponent('(' + or.map(([c, o, v]) => `${c}.${o}.${v}`).join(',') + ')'));
+  if (order) q.push('order=' + encodeURIComponent(order));
+  return q;
+};
+const unir = (ruta, q) => ruta + (q.length ? '?' + q.join('&') : '');
 const db = {
-  list(view, { select = '*', where = [], or = null, order = null, limit = null } = {}) {
-    const q = ['select=' + encodeURIComponent(select)];
-    for (const [col, op, val] of where) q.push(encodeURIComponent(col) + '=' + encodeURIComponent(op + '.' + val));
-    if (or && or.length) q.push('or=' + encodeURIComponent('(' + or.map(([c, o, v]) => `${c}.${o}.${v}`).join(',') + ')'));
-    if (order) q.push('order=' + encodeURIComponent(order));
-    if (limit) q.push('limit=' + limit);
-    return req(view + '?' + q.join('&'));
+  // Una página y el total de registros que cumplen el filtro.
+  pagina(ruta, q, desde, cuantos, opts = {}) {
+    return req(unir(ruta, [...q, 'limit=' + cuantos, 'offset=' + desde]), { ...opts, conTotal: true, headers: { Prefer: 'count=exact' } });
+  },
+  // Todas las filas, pidiendo por bloques: así ningún total sale incompleto sin avisar.
+  async completa(ruta, q, opts = {}) {
+    let filas = [];
+    for (;;) {
+      const { rows, total } = await this.pagina(ruta, q, filas.length, LOTE_API, opts);
+      filas = filas.concat(rows);
+      if (!rows.length || filas.length >= total) return filas;
+    }
+  },
+  list(view, { limit = null, ...o } = {}) {
+    return limit ? req(unir(view, [...consulta(o), 'limit=' + limit])) : this.completa(view, consulta(o));
   },
   one: async (view, col, val) => (await db.list(view, { where: [[col, 'eq', val]], limit: 1 }))[0],
   rpc(fn, args = {}) {
     return req('rpc/' + fn, { method: 'POST', body: JSON.stringify(args) });
-  }
+  },
+  rpcLista(fn, args = {}) { return this.completa('rpc/' + fn, [], { method: 'POST', body: JSON.stringify(args) }); }
 };
 const conUsuario = (args) => ({ ...args, p_usuario: auth.nombre || 'web' });
-
-function setConn() {}
 
 /* ------------------------------ UI básica ------------------------------ */
 function toast(msg, bad = false) {
@@ -603,8 +678,9 @@ function openModal({ title, body = '', foot = '', size = '' }) {
   ov.innerHTML = `<div class="modal ${size}" role="dialog" aria-modal="true" aria-label="${esc(title)}">
     <div class="modal-head"><h2>${esc(title)}</h2><button class="btn ghost sm" type="button" data-close aria-label="Cerrar">${icon('x')}</button></div>
     <div class="modal-body">${body}</div>${foot ? `<div class="modal-foot">${foot}</div>` : ''}</div>`;
-  ov.addEventListener('mousedown', (e) => { if (e.target === ov) closeModal(ov); });
-  $$('[data-close]', ov).forEach((b) => b.addEventListener('click', () => closeModal(ov)));
+  ov.addEventListener('mousedown', (e) => { if (e.target === ov) intentaCerrar(ov); });
+  ov.addEventListener('input', () => { ov._cambios = true; ov._avisado = false; });
+  $$('[data-close]', ov).forEach((b) => b.addEventListener('click', () => intentaCerrar(ov)));
   document.body.append(ov);
   modalStack.push(ov);
   setTimeout(() => { if (ov.contains(document.activeElement)) return; const f = $('input:not([disabled]),select:not([disabled]),textarea', ov); (f || $('[data-close]', ov)).focus(); }, 20);
@@ -615,7 +691,22 @@ function closeModal(ov = modalStack[modalStack.length - 1]) {
   ov.remove();
   modalStack = modalStack.filter((m) => m !== ov);
 }
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && modalStack.length) closeModal(); });
+// Cierre pedido por la persona: si hay cambios sin guardar, avisa una vez antes de descartarlos.
+function intentaCerrar(ov = modalStack[modalStack.length - 1]) {
+  if (ov && ov._cambios && !ov._avisado) { ov._avisado = true; toast('Hay cambios sin guardar. Vuelve a cerrar para descartarlos.', true); return; }
+  closeModal(ov);
+}
+document.addEventListener('keydown', (e) => {
+  if (!modalStack.length) return;
+  if (e.key === 'Escape') return intentaCerrar();
+  if (e.key !== 'Tab') return;
+  const ov = modalStack[modalStack.length - 1];
+  const f = $$('button:not([disabled]),input:not([disabled]):not([hidden]),select:not([disabled]),textarea:not([disabled]),a[href]', ov).filter((x) => x.offsetParent !== null);
+  if (!f.length) return;
+  const primero = f[0], ultimo = f[f.length - 1];
+  if (!ov.contains(document.activeElement) || (!e.shiftKey && document.activeElement === ultimo)) { e.preventDefault(); primero.focus(); }
+  else if (e.shiftKey && document.activeElement === primero) { e.preventDefault(); ultimo.focus(); }
+});
 
 /* Confirmación dentro de la página (el visor no admite confirm()). */
 function confirmar({ title, message, okLabel = 'Confirmar', danger = false, reason = null }) {
@@ -695,6 +786,7 @@ function readForm(root, fields) {
       else if ((f.type === 'int' || f.type === 'money') && f.min != null && Number(raw) < f.min) err = `Debe ser mayor o igual a ${f.min}.`;
       else if ((f.type === 'int' || f.type === 'money') && f.gt0 && Number(raw) <= 0) err = 'Debe ser mayor que 0.';
       else if ((f.type === 'int') && f.maxNum != null && Number(raw) > f.maxNum) err = `No puede ser mayor que ${f.maxNum}.`;
+      else if (f.original !== undefined && raw === f.original) err = '';
       else if (f.minLen && raw.length < f.minLen) err = `Escribe al menos ${f.minLen} caracteres.`;
       else if (f.pattern && !f.pattern.test(raw)) err = f.patternMsg || 'Formato no válido.';
       else if (f.check) err = f.check(raw) || '';
@@ -771,10 +863,6 @@ async function subirFoto(file, idProducto) {
   }
   return path;
 }
-function borrarFoto(path) {
-  if (!path || !auth.session) return;
-  fetch(cfg.url.replace(/\/+$/, '') + '/storage/v1/object/productos/' + path, { method: 'DELETE', headers: { apikey: cfg.key, Authorization: 'Bearer ' + auth.session.access_token } }).catch(() => {});
-}
 // Campo de foto dentro de los formularios.
 document.addEventListener('change', (e) => {
   const inp = e.target.closest('input[data-img-input]'); if (!inp) return;
@@ -803,6 +891,58 @@ const emptyRow = (cols, title, sub = '') => `<tr><td colspan="${cols}"><div clas
 const loadingRow = (cols) => `<tr><td colspan="${cols}"><div class="loading"><div class="skeleton" style="max-width:320px;margin:0 auto"></div></div></td></tr>`;
 const btn = (action, label, ic, kind = '', extra = '') => `<button class="btn sm ${kind}" type="button" data-action="${action}" ${extra}>${icon(ic)}<span>${esc(label)}</span></button>`;
 
+/* ------------------------ Paginación y orden por columna ------------------------ */
+const POR_PAGINA = 25;
+const th = (titulo, cls = '', col = '') => `<th class="${cls}"${col ? ` data-sort="${col}"` : ''}>${col ? `<button type="button" class="sort">${titulo}</button>` : titulo}</th>`;
+function pintaPaginador(el, pag, total, ir) {
+  const paginas = Math.max(1, Math.ceil(total / POR_PAGINA));
+  el.innerHTML = total > POR_PAGINA ? `<span class="muted">${int(pag * POR_PAGINA + 1)}–${int(Math.min(total, (pag + 1) * POR_PAGINA))} de ${int(total)}</span>
+    <button class="btn sm" type="button" data-pag="${pag - 1}"${pag ? '' : ' disabled'}>Anterior</button>
+    <span>Página ${pag + 1} de ${paginas}</span>
+    <button class="btn sm" type="button" data-pag="${pag + 1}"${pag + 1 < paginas ? '' : ' disabled'}>Siguiente</button>` : '';
+  $$('[data-pag]', el).forEach((b) => b.addEventListener('click', () => ir(Number(b.dataset.pag))));
+}
+function marcaOrden(tabla, orden) {
+  $$('th[data-sort]', tabla).forEach((h) => h.setAttribute('aria-sort', orden && orden.col === h.dataset.sort ? (orden.asc ? 'ascending' : 'descending') : 'none'));
+}
+// Listado servido por páginas desde la base. "defecto" es el orden inicial y "pk" el desempate.
+function listaServidor({ vista, pk, defecto, tabla, pie, recargar }) {
+  const estado = { pag: 0, orden: null };
+  tabla.tHead.addEventListener('click', (e) => {
+    const h = e.target.closest('th[data-sort]'); if (!h) return;
+    const col = h.dataset.sort;
+    estado.orden = { col, asc: estado.orden && estado.orden.col === col ? !estado.orden.asc : true };
+    estado.pag = 0; marcaOrden(tabla, estado.orden); recargar();
+  });
+  const order = () => (estado.orden ? `${estado.orden.col}.${estado.orden.asc ? 'asc' : 'desc'}.nullslast` : defecto) + ',' + pk + '.asc';
+  return {
+    order,
+    reinicia() { estado.pag = 0; },
+    async traer(filtros) {
+      const q = consulta({ ...filtros, order: order() });
+      let r;
+      try { r = await db.pagina(vista, q, estado.pag * POR_PAGINA, POR_PAGINA); }
+      catch (e) { if (e.status !== 416 || !estado.pag) throw e; r = { rows: [], total: 0 }; }
+      if (!r.rows.length && estado.pag) { estado.pag = 0; r = await db.pagina(vista, q, 0, POR_PAGINA); }
+      if (pie.isConnected) pintaPaginador(pie, estado.pag, r.total, (p) => { estado.pag = p; recargar(); });
+      return r;
+    }
+  };
+}
+
+/* ------------------------------- Exportar CSV ------------------------------- */
+function descargarCsv(nombre, cols, rows) {
+  const q = (v) => /[",\r\n;]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
+  const lineas = [cols.map((c) => q(c[1])).join(','), ...rows.map((x) => cols.map(([k, , f]) => q(csvValor(x[k], f))).join(','))];
+  const blob = new Blob(['﻿' + lineas.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = nombre;
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  toast('Archivo CSV exportado.');
+}
+
 /* --------------------------- Catálogos de apoyo --------------------------- */
 const opciones = {
   unidades: async () => (await db.list('unidad_medida', { order: 'nombre.asc' })).map((u) => [u.id_unidad, `${u.nombre} (${u.clave})`]),
@@ -813,10 +953,21 @@ const opciones = {
   clientesActivos: async () => (await db.list('cliente', { select: 'id_cliente,nombre', where: [['activo', 'eq', 'true']], order: 'nombre.asc' })).map((c) => [c.id_cliente, c.nombre])
 };
 const RFC = /^[A-ZÑ&]{3,4}[0-9]{6}[A-Z0-9]{3}$/;
+const TELEFONO = /^[0-9+(). -]{7,20}$/;
+const MSG_TEL = 'Solo números, espacios y + ( ) . - (de 7 a 20 caracteres).';
+// La fecha AAMMDD dentro del RFC debe existir.
+function revisaRfc(v) {
+  const m = v.match(/^[A-ZÑ&]{3,4}(\d\d)(\d\d)(\d\d)/);
+  if (!m) return '';
+  const d = new Date(Date.UTC(2000 + Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+  return d.getUTCMonth() === Number(m[2]) - 1 && d.getUTCDate() === Number(m[3]) ? '' : 'La fecha dentro del RFC no existe (año, mes y día).';
+}
 
 /* =====================================================================
    MÓDULOS DE CATÁLOGO: productos, proveedores, clientes
    ===================================================================== */
+const ORDEN_COL = { SKU: 'sku', Nombre: 'nombre', Unidad: 'unidad', Precio: 'precio_venta', 'Stock vigente': 'stock_vigente', 'Vida mín.': 'dias_minimos_venta',
+  Estado: 'activo', RFC: 'rfc', 'Razón social': 'nombre', 'Teléfono': 'telefono', Lotes: 'lotes', Ventas: 'ventas' };
 const CATALOGOS = {
   productos: {
     perm: 'catalogo.editar', titulo: 'Productos', singular: 'producto', icon: 'tag', vista: 'v_producto', pk: 'id_producto', orden: 'nombre.asc',
@@ -842,18 +993,21 @@ const CATALOGOS = {
       { name: 'dias_minimos_venta', label: 'Vida útil mínima para vender (días)', type: 'int', required: true, min: 0, value: 0, help: 'Un lote que vence antes de estos días ya no se vende.' },
       { name: 'imagen_path', label: 'Foto del producto (opcional)', type: 'image', full: true, actual: r.imagen_path || null }
     ],
-    guardar: async (id, d) => {
+    guardar: async (id, d, version) => {
       const nuevo = await db.rpc('producto_guardar', conUsuario({ p_id: id, p_sku: d.sku, p_nombre: d.nombre, p_id_unidad: Number(d.id_unidad),
-        p_precio_venta: d.precio_venta, p_stock_minimo: d.stock_minimo, p_dias_minimos_venta: d.dias_minimos_venta }));
+        p_precio_venta: d.precio_venta, p_stock_minimo: d.stock_minimo, p_dias_minimos_venta: d.dias_minimos_venta, p_version: version }));
+      // Aviso (no bloquea): el precio quedó por debajo del costo de la última entrada.
+      if (id && puede('costos.ver')) {
+        const u = await ultimaEntrada(nuevo).catch(() => null);
+        if (u && Number(d.precio_venta) < Number(u.costo_unitario)) toast(`Ojo: el precio (${money(d.precio_venta)}) es menor que el último costo (${money(u.costo_unitario)}).`, true);
+      }
       const img = d.imagen_path || {};
       try {
         if (img.file) {
           const path = await subirFoto(img.file, nuevo);
           await db.rpc('producto_imagen', conUsuario({ p_id: nuevo, p_imagen_path: path }));
-          if (img.actual) borrarFoto(img.actual);
         } else if (img.quitar && img.actual) {
           await db.rpc('producto_imagen', conUsuario({ p_id: nuevo, p_imagen_path: null }));
-          borrarFoto(img.actual);
         }
       } catch (e) { toast('El producto se guardó, pero la foto no: ' + e.message, true); }
       return nuevo;
@@ -881,11 +1035,11 @@ const CATALOGOS = {
       ['Estado', (r) => pill(r.activo ? 'ACTIVO' : 'BAJA')]
     ],
     campos: () => [
-      { name: 'rfc', label: 'RFC', required: true, max: 13, upper: true, mono: true, pattern: RFC, patternMsg: 'Formato AAA000000XXX: 3 o 4 letras, 6 dígitos de fecha y 3 caracteres.', placeholder: 'LCA850101AB1' },
+      { name: 'rfc', label: 'RFC', required: true, max: 13, upper: true, mono: true, pattern: RFC, patternMsg: 'Formato AAA000000XXX: 3 o 4 letras, 6 dígitos de fecha y 3 caracteres.', check: revisaRfc, placeholder: 'LCA850101AB1' },
       { name: 'nombre', label: 'Razón social', required: true, max: 120, minLen: 3 },
-      { name: 'telefono', label: 'Teléfono', max: 20, placeholder: '938 000 0000' }
+      { name: 'telefono', label: 'Teléfono', max: 20, placeholder: '938 000 0000', pattern: TELEFONO, patternMsg: MSG_TEL }
     ],
-    guardar: (id, d) => db.rpc('proveedor_guardar', conUsuario({ p_id: id, p_rfc: d.rfc, p_nombre: d.nombre, p_telefono: d.telefono })),
+    guardar: (id, d, version) => db.rpc('proveedor_guardar', conUsuario({ p_id: id, p_rfc: d.rfc, p_nombre: d.nombre, p_telefono: d.telefono, p_version: version })),
     rpcBaja: 'proveedor_baja', rpcReactivar: 'proveedor_reactivar', rpcEliminar: 'proveedor_eliminar',
     bajaTxt: 'Ya no podrá entregar lotes nuevos. Los lotes que entregó se conservan.',
     hechos: (r) => [['RFC', `<span class="mono">${esc(r.rfc)}</span>`], ['Teléfono', esc(r.telefono || '—')], ['Lotes entregados', int(r.lotes)],
@@ -909,18 +1063,18 @@ const CATALOGOS = {
     ],
     campos: () => [
       { name: 'nombre', label: 'Nombre o razón social', required: true, max: 120, minLen: 3, full: true },
-      { name: 'rfc', label: 'RFC (opcional)', max: 13, upper: true, mono: true, pattern: RFC, patternMsg: 'Formato AAA000000XXX (12 o 13 caracteres).' },
-      { name: 'telefono', label: 'Teléfono', max: 20 },
+      { name: 'rfc', label: 'RFC (opcional)', max: 13, upper: true, mono: true, pattern: RFC, patternMsg: 'Formato AAA000000XXX (12 o 13 caracteres).', check: revisaRfc },
+      { name: 'telefono', label: 'Teléfono', max: 20, pattern: TELEFONO, patternMsg: MSG_TEL },
       { name: 'correo', label: 'Correo', type: 'email', max: 120, full: true, pattern: /^[^@\s]+@[^@\s]+\.[^@\s]+$/, patternMsg: 'Escribe un correo válido, por ejemplo compras@tienda.mx' }
     ],
-    guardar: (id, d) => db.rpc('cliente_guardar', conUsuario({ p_id: id, p_nombre: d.nombre, p_rfc: d.rfc, p_telefono: d.telefono, p_correo: d.correo })),
+    guardar: (id, d, version) => db.rpc('cliente_guardar', conUsuario({ p_id: id, p_nombre: d.nombre, p_rfc: d.rfc, p_telefono: d.telefono, p_correo: d.correo, p_version: version })),
     rpcBaja: 'cliente_baja', rpcReactivar: 'cliente_reactivar', rpcEliminar: 'cliente_eliminar',
     bajaTxt: 'Ya no aparecerá al registrar ventas. Su historial se conserva.',
     hechos: (r) => [['RFC', r.rfc ? `<span class="mono">${esc(r.rfc)}</span>` : '—'], ['Teléfono', esc(r.telefono || '—')], ['Correo', esc(r.correo || '—')],
       ['Ventas registradas', int(r.ventas)], ['Estado', pill(r.activo ? 'ACTIVO' : 'BAJA')], ['Alta', fecha(r.creado_en)]],
     relacion: async (r) => {
       const ventas = await db.list('v_venta_resumen', { where: [['id_cliente', 'eq', r.id_cliente]], order: 'fecha.desc', limit: 50 });
-      return `<h3>Ventas del cliente</h3>${ventas.length ? `<div class="table-wrap card"><table><thead><tr><th>Folio</th><th>Fecha</th><th class="num">Total</th><th>Estado</th></tr></thead><tbody>
+      return `<h3>Ventas del cliente${ventas.length === 50 ? ' (las 50 más recientes)' : ''}</h3>${ventas.length ? `<div class="table-wrap card"><table><thead><tr><th>Folio</th><th>Fecha</th><th class="num">Total</th><th>Estado</th></tr></thead><tbody>
         ${ventas.map((v) => `<tr><td class="mono">${esc(v.folio)}</td><td>${fechaHora(v.fecha)}</td><td class="num">${money(v.total)}</td><td>${pill(v.estado)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">Todavía no tiene ventas.</p>'}`;
     }
   }
@@ -949,19 +1103,21 @@ async function paginaCatalogo(key) {
         </div>
         <span class="muted" id="cuenta"></span>
       </div>
-      <div class="table-wrap"><table><thead><tr>${C.cols.map(([t, , cls]) => `<th class="${cls || ''}">${t}</th>`).join('')}<th class="num">Acciones</th></tr></thead>
+      <div class="table-wrap"><table id="tablaC"><thead><tr>${C.cols.map(([t, , cls]) => th(t, cls || '', ORDEN_COL[t])).join('')}<th class="num">Acciones</th></tr></thead>
         <tbody id="rows">${loadingRow(C.cols.length + 1)}</tbody></table></div>
+      <div class="pager" id="pie"></div>
     </div>`;
   let datos = [];
   const marca = view.firstElementChild, vivo = () => marca.isConnected;
   const cargar = async () => {
     const where = st.estado === 'activos' ? [['activo', 'eq', 'true']] : st.estado === 'baja' ? [['activo', 'eq', 'false']] : [];
     const t = limpia(st.texto);
+    let total = 0;
     try {
-      datos = await db.list(C.vista, { where, or: t ? C.buscar.map((c) => [c, 'ilike', `*${t}*`]) : null, order: C.orden });
+      ({ rows: datos, total } = await lista.traer({ where, or: t ? C.buscar.map((c) => [c, 'ilike', `*${t}*`]) : null }));
     } catch (e) { if (vivo()) $('#rows').innerHTML = emptyRow(C.cols.length + 1, 'No se pudo cargar el listado', ' ' + e.message); return; }
     if (!vivo()) return;
-    $('#cuenta').textContent = `${datos.length} ${datos.length === 1 ? 'registro' : 'registros'}`;
+    $('#cuenta').textContent = pl(total, 'registro', 'registros');
     $('#rows').innerHTML = datos.length ? datos.map((r) => `<tr class="click${r.activo ? '' : ' off'}" data-id="${r[C.pk]}">
         ${C.cols.map(([, fn, cls]) => `<td class="${cls || ''}">${fn(r)}</td>`).join('')}
         <td><div class="row-actions">
@@ -972,7 +1128,8 @@ async function paginaCatalogo(key) {
         </div></td></tr>`).join('')
       : emptyRow(C.cols.length + 1, t ? 'Sin resultados' : `No hay ${C.titulo.toLowerCase()} ${st.estado === 'baja' ? 'dados de baja' : 'todavía'}`, t ? ' Prueba con otra búsqueda o cambia el filtro.' : ` Usa “Nuevo ${C.singular}” para dar de alta el primero.`);
   };
-  const guardaFiltro = () => store.set('filtro.' + key, st);
+  const lista = listaServidor({ vista: C.vista, pk: C.pk, defecto: C.orden, tabla: $('#tablaC'), pie: $('#pie'), recargar: () => cargar() });
+  const guardaFiltro = () => { store.set('filtro.' + key, st); lista.reinicia(); };
   $('#q').addEventListener('input', debounce((e) => { st.texto = e.target.value; guardaFiltro(); cargar(); }));
   $$('[data-estado]').forEach((b) => b.addEventListener('click', () => {
     st.estado = b.dataset.estado; guardaFiltro();
@@ -991,9 +1148,9 @@ async function paginaCatalogo(key) {
 async function altaOEdicion(C, r, recargar) {
   await formModal({
     title: r ? `Modificar ${C.singular}` : `Alta de ${C.singular}`,
-    fields: C.campos(r || {}), values: r || {},
+    fields: C.campos(r || {}).map((f) => (r && ['telefono', 'rfc'].includes(f.name) ? { ...f, original: String(r[f.name] ?? '') } : f)), values: r || {},
     okLabel: r ? 'Guardar cambios' : `Dar de alta`,
-    onSubmit: async (d) => { await C.guardar(r ? r[C.pk] : null, d); toast(r ? 'Cambios guardados.' : `${C.singular[0].toUpperCase() + C.singular.slice(1)} dado de alta.`); recargar(); }
+    onSubmit: async (d) => { await C.guardar(r ? r[C.pk] : null, d, r ? r.actualizado_en : null); toast(r ? 'Cambios guardados.' : `${C.singular[0].toUpperCase() + C.singular.slice(1)} dado de alta.`); recargar(); }
   });
 }
 
@@ -1009,8 +1166,9 @@ async function accionCatalogo(C, accion, r, recargar) {
     }
     if (accion === 'reactivar') { await db.rpc(C.rpcReactivar, conUsuario({ p_id: r[C.pk] })); toast(`${nom} reactivado.`); }
     if (accion === 'eliminar') {
-      if (!await confirmar({ title: `Eliminar ${C.singular}`, message: `Se borrará <b>${esc(nom)}</b> de forma definitiva. Solo es posible si nunca tuvo movimientos; si tiene historial, usa la baja.`, okLabel: 'Eliminar definitivamente', danger: true })) return;
-      await db.rpc(C.rpcEliminar, conUsuario({ p_id: r[C.pk] })); toast(`${nom} eliminado.`);
+      const motivo = await confirmar({ title: `Eliminar ${C.singular}`, message: `<b>${esc(nom)}</b> saldrá del catálogo y quedará guardado en el <b>Histórico</b>, desde donde se puede restaurar. Solo es posible si nunca tuvo movimientos; si ya los tiene, usa la baja.`, okLabel: 'Eliminar', danger: true, reason: 'Motivo de la eliminación' });
+      if (!motivo) return;
+      await db.rpc(C.rpcEliminar, conUsuario({ p_id: r[C.pk], p_motivo: motivo })); toast(`${nom} se movió al histórico.`);
     }
     closeModal(); recargar();
   } catch (e) { fallo(e); }
@@ -1033,6 +1191,56 @@ async function verCatalogo(C, r, recargar) {
 }
 
 /* =====================================================================
+   UNIDADES DE MEDIDA
+   ===================================================================== */
+async function paginaUnidades() {
+  view.innerHTML = `<div class="page-head"><div><h1>Unidades de medida</h1><p>Catálogo que usan los productos. Solo se puede eliminar una unidad que ningún producto use; la copia queda en el Histórico.</p></div>
+      ${puede('catalogo.editar') ? `<button class="btn primary" type="button" id="btnNuevo">${icon('plus')}Nueva unidad</button>` : ''}</div>
+    <div class="card"><div class="card-head"><div class="toolbar" style="flex:1"><label class="search">${icon('search')}<input class="input" id="q" type="search" placeholder="Consultar por clave o nombre" aria-label="Consultar unidades"></label></div><span class="muted" id="cuenta"></span></div>
+    <div class="table-wrap"><table><thead><tr><th>Clave</th><th>Nombre</th><th class="num">Productos</th><th class="num">Acciones</th></tr></thead><tbody id="rows">${loadingRow(4)}</tbody></table></div></div>`;
+  const marca = view.firstElementChild;
+  let unidades = [], usos = new Map();
+  const pinta = () => {
+    const t = $('#q').value.trim().toLowerCase();
+    const rows = unidades.filter((u) => !t || (u.clave + ' ' + u.nombre).toLowerCase().includes(t));
+    $('#cuenta').textContent = pl(rows.length, 'unidad', 'unidades');
+    $('#rows').innerHTML = rows.length ? rows.map((u) => { const n = usos.get(u.id_unidad) || 0;
+      return `<tr data-id="${u.id_unidad}"><td class="mono">${esc(u.clave)}</td><td>${esc(u.nombre)}</td><td class="num">${int(n)}</td><td><div class="row-actions">
+        ${puede('catalogo.editar') ? btn('editar', 'Editar', 'edit') : ''}${puede('registros.eliminar') ? btn('eliminar', 'Eliminar', 'trash', 'danger', n ? 'disabled title="Hay productos que la usan"' : '') : ''}</div></td></tr>`; }).join('')
+      : emptyRow(4, 'Sin resultados', '');
+  };
+  const cargar = async () => {
+    try {
+      const [u, p] = await Promise.all([db.list('unidad_medida', { order: 'nombre.asc,id_unidad.asc' }), db.list('producto', { select: 'id_unidad', order: 'id_producto.asc' })]);
+      if (!marca.isConnected) return;
+      unidades = u; usos = new Map();
+      p.forEach((x) => usos.set(x.id_unidad, (usos.get(x.id_unidad) || 0) + 1));
+      pinta();
+    } catch (e) { if (marca.isConnected) $('#rows').innerHTML = emptyRow(4, 'No se pudo cargar', ' ' + e.message); }
+  };
+  const editar = (u) => formModal({ title: u ? 'Modificar unidad' : 'Alta de unidad', okLabel: u ? 'Guardar cambios' : 'Dar de alta',
+    fields: [{ name: 'clave', label: 'Clave', required: true, upper: true, mono: true, minLen: 2, max: 20, placeholder: 'CAJA' }, { name: 'nombre', label: 'Nombre', required: true, minLen: 2, max: 60, placeholder: 'Caja' }],
+    values: u || {},
+    onSubmit: async (d) => {
+      if (u) await db.rpc('unidad_modificar', conUsuario({ p_id: u.id_unidad, p_clave: d.clave, p_nombre: d.nombre }));
+      else await db.rpc('unidad_guardar', conUsuario({ p_clave: d.clave, p_nombre: d.nombre }));
+      toast(u ? 'Cambios guardados.' : 'Unidad dada de alta.'); cargar();
+    } });
+  $('#q').addEventListener('input', debounce(() => { if (marca.isConnected) pinta(); }, 150));
+  if ($('#btnNuevo')) $('#btnNuevo').addEventListener('click', () => editar(null));
+  $('#rows').addEventListener('click', async (e) => {
+    const a = e.target.closest('[data-action]'); if (!a) return;
+    const u = unidades.find((x) => String(x.id_unidad) === a.closest('tr').dataset.id);
+    if (a.dataset.action === 'editar') return editar(u);
+    const motivo = await confirmar({ title: 'Eliminar unidad', message: `<b>${esc(u.nombre)}</b> saldrá del catálogo y quedará guardada en el Histórico.`, okLabel: 'Eliminar', danger: true, reason: 'Motivo de la eliminación' });
+    if (!motivo) return;
+    try { await db.rpc('unidad_eliminar', conUsuario({ p_id: u.id_unidad, p_motivo: motivo })); toast('Unidad movida al histórico.'); } catch (err) { fallo(err); }
+    cargar();
+  });
+  await cargar();
+}
+
+/* =====================================================================
    TABLERO
    ===================================================================== */
 async function paginaTablero() {
@@ -1041,17 +1249,17 @@ async function paginaTablero() {
     <div class="kpis" id="kpis">${'<div class="card kpi"><div class="skeleton"></div></div>'.repeat(4)}</div>
     <div class="card card-pad" id="sem"></div>
     <div class="grid-2">
-      <div class="card"><div class="card-head"><h2>Lotes con existencia</h2><span class="muted">Ordenados por caducidad</span></div>
-        <div class="table-wrap"><table><thead><tr><th>Lote</th><th>Producto</th><th class="num">Existencia</th><th class="num">Días</th><th>Semáforo</th><th class="num hide-sm">Valor</th></tr></thead><tbody id="lotesT">${loadingRow(6)}</tbody></table></div></div>
+      <div class="card"><div class="card-head"><h2>Lotes con existencia</h2><span class="muted" id="notaLotes">Ordenados por caducidad</span></div>
+        <div class="table-wrap"><table><thead><tr><th>Lote</th><th>Producto</th><th class="num">Existencia</th><th class="num">Días</th><th>Semáforo</th><th class="num hide-sm col-costo">Valor</th></tr></thead><tbody id="lotesT">${loadingRow(6)}</tbody></table></div></div>
       <div class="card"><div class="card-head"><h2>Alerta de reorden</h2></div><div id="reorden"><div class="loading"><div class="skeleton"></div></div></div></div>
     </div>`;
   $('#btnRef').addEventListener('click', paginaTablero);
   try {
     const marca = view.firstElementChild;
     await revisarCaducados();
-    const [[t], lotes, reorden] = await Promise.all([
+    const [[t], { rows: lotes, total: totalLotes }, reorden] = await Promise.all([
       db.list('v_tablero'),
-      db.list('v_lote_detalle', { where: [['cantidad_disponible', 'gt', 0]], order: 'fecha_caducidad.asc,id_lote.asc', limit: 200 }),
+      db.pagina('v_lote_detalle', consulta({ where: [['cantidad_disponible', 'gt', 0]], order: 'fecha_caducidad.asc,id_lote.asc' }), 0, 50),
       db.list('v_producto', { where: [['activo', 'eq', 'true'], ['alerta_reorden', 'eq', 'true']], order: 'nombre.asc' })
     ]);
     if (!marca.isConnected) return;
@@ -1060,6 +1268,7 @@ async function paginaTablero() {
       <div class="card kpi"><span class="label">Valor no vendible</span><span class="v">${money(t.valor_no_vendible)}</span><span class="d">${pl(t.lotes_caducados, 'caducado', 'caducados')} · ${pl(t.lotes_bloqueados, 'bloqueado', 'bloqueados')}</span></div>
       <div class="card kpi"><span class="label">Inventario vigente</span><span class="v">${money(t.valor_vigente)}</span><span class="d">A costo de compra</span></div>
       <div class="card kpi"><span class="label">Ventas de hoy</span><span class="v">${money(t.ventas_hoy)}</span><span class="d">${pl(t.productos_reorden, 'producto', 'productos')} por reordenar</span></div>`;
+    if (!puede('costos.ver')) $$('#kpis .kpi').slice(0, 3).forEach((k) => { $('.v', k).textContent = '—'; $('.d', k).textContent = 'Requiere permiso para ver costos'; });
     const seg = [['ROJO', t.lotes_rojo, 'var(--red)'], ['AMARILLO', t.lotes_amarillo, 'var(--amber)'], ['VERDE', t.lotes_verde, 'var(--green)'],
       ['CADUCADO', t.lotes_caducados, 'color-mix(in srgb, var(--red) 45%, var(--gray))'], ['BLOQUEADO', t.lotes_bloqueados, 'var(--violet)']];
     const tot = seg.reduce((a, s) => a + Number(s[1]), 0) || 1;
@@ -1067,8 +1276,9 @@ async function paginaTablero() {
       <div class="semaforo-bar" role="img" aria-label="${seg.map((s) => `${ESTADO_TXT[s[0]]}: ${s[1]}`).join(', ')}">${seg.filter((s) => s[1] > 0).map((s) => `<span style="flex:${s[1]};background:${s[2]}" title="${ESTADO_TXT[s[0]]}: ${s[1]}"></span>`).join('')}</div>
       <div class="legend">${seg.map((s) => `<span><i style="background:${s[2]}"></i>${ESTADO_TXT[s[0]]} <b>${s[1]}</b></span>`).join('')}</div></div>`;
     $('#lotesT').innerHTML = lotes.length ? lotes.map((l) => `<tr class="click" data-lote="${l.id_lote}"><td>${lotLabel(l.codigo_lote, l.fecha_caducidad)}</td><td>${esc(l.producto)}</td>
-      <td class="num">${int(l.cantidad_disponible)} <span class="muted">${esc(l.unidad)}</span></td><td class="num">${dias(l.dias_restantes)}</td><td>${pill(l.semaforo)}</td><td class="num hide-sm">${money(l.valor_existencia)}</td></tr>`).join('')
+      <td class="num">${int(l.cantidad_disponible)} <span class="muted">${esc(l.unidad)}</span></td><td class="num">${dias(l.dias_restantes)}</td><td>${pill(l.semaforo)}</td><td class="num hide-sm col-costo">${money(l.valor_existencia)}</td></tr>`).join('')
       : emptyRow(6, 'Sin lotes con existencia', ' Registra una entrada en Lotes.');
+    if (totalLotes > lotes.length) $('#notaLotes').innerHTML = `Los ${lotes.length} que caducan antes de ${int(totalLotes)} · <a href="#lotes">ver todos en Lotes</a>`;
     $('#lotesT').addEventListener('click', (e) => { const tr = e.target.closest('tr[data-lote]'); if (tr) verLote(Number(tr.dataset.lote), paginaTablero); });
     $('#reorden').innerHTML = reorden.length ? `<div class="table-wrap"><table><thead><tr><th>Producto</th><th class="num">Vigente</th><th class="num">Mínimo</th></tr></thead><tbody>
       ${reorden.map((p) => `<tr><td>${esc(p.nombre)}<div class="muted mono">${esc(p.sku)}</div></td><td class="num" style="color:var(--red);font-weight:600">${int(p.stock_vigente)}</td><td class="num">${int(p.stock_minimo)}</td></tr>`).join('')}</tbody></table></div>`
@@ -1081,16 +1291,18 @@ async function paginaTablero() {
    ===================================================================== */
 const camposLote = (l = {}) => {
   const conMov = !!l.tiene_movimientos;
-  const manana = new Date(Date.now() + 864e5).toISOString().slice(0, 10);
+  const manana = sumaDias(hoyISO(), 1);
   const nota = conMov ? 'El lote ya tiene movimientos: corrige la existencia con un ajuste.' : '';
   return [
     { name: 'id_producto', label: 'Producto', type: 'select', required: true, options: () => opciones.productosActivos(l.id_producto), disabled: conMov, help: conMov ? nota : '', full: true },
     { name: 'id_proveedor', label: 'Proveedor', type: 'select', required: true, options: () => opciones.proveedoresActivos(l.id_proveedor), full: true },
     { name: 'codigo_lote', label: 'Código de lote', required: true, max: 30, upper: true, mono: true, placeholder: 'LG-2411-C', help: 'Como viene impreso en la caja.' },
-    { name: 'fecha_caducidad', label: 'Fecha de caducidad', type: 'date', required: true, min: manana, check: (v) => v < manana ? 'La caducidad debe ser posterior a hoy.' : '' },
+    { name: 'fecha_caducidad', label: 'Fecha de caducidad', type: 'date', required: true, min: manana, check: (v) => v < manana ? 'La caducidad debe ser posterior a hoy.' : '',
+      disabled: conMov && l.fecha_caducidad < hoyISO(), help: conMov && l.fecha_caducidad < hoyISO() ? 'El lote ya caducó y tiene movimientos: la fecha no se cambia.' : '' },
     { name: 'cantidad_inicial', label: 'Cantidad recibida', type: 'int', required: true, gt0: true, min: 1, disabled: conMov },
     { name: 'costo_unitario', label: 'Costo unitario (MXN)', type: 'money', required: true, gt0: true, min: 0, disabled: conMov }
-  ];
+    // Al modificar, quien no ve costos no recibe el campo (la base conserva el actual).
+  ].filter((f) => f.name !== 'costo_unitario' || !l.id_lote || puede('costos.ver'));
 };
 
 // Última entrada de un producto: para no volver a capturar proveedor y costo al reabastecer.
@@ -1102,7 +1314,7 @@ async function ultimaEntrada(idProducto) {
 async function altaLote(recargar, idProducto = null) {
   const previa = await ultimaEntrada(idProducto).catch(() => null);
   const valores = idProducto ? { id_producto: idProducto, ...(previa ? { id_proveedor: previa.id_proveedor, costo_unitario: previa.costo_unitario } : {}) } : {};
-  const aviso = (u) => u ? `Proveedor y costo tomados de la última entrada (lote <b class="mono">${esc(u.codigo_lote)}</b>, ${fecha(u.fecha_entrada)}). Solo escribe el código del lote nuevo, su caducidad y la cantidad que llegó.` : '';
+  const aviso = (u) => u ? `Proveedor${puede('costos.ver') ? ' y costo' : ''} tomados de la última entrada (lote <b class="mono">${esc(u.codigo_lote)}</b>, ${fecha(u.fecha_entrada)}). Solo escribe el código del lote nuevo, su caducidad y la cantidad que llegó.` : '';
   const ov = await formModal({
     title: idProducto ? 'Reabastecer producto' : 'Entrada de mercancía (alta de lote)', fields: camposLote(), values: valores, okLabel: 'Registrar lote',
     notice: aviso(previa) || ' ',
@@ -1122,7 +1334,7 @@ async function altaLote(recargar, idProducto = null) {
     if (!u) { nota.hidden = true; return; }
     const prov = $('#f_id_proveedor', ov), costo = $('#f_costo_unitario', ov);
     if ([...prov.options].some((o) => o.value === String(u.id_proveedor))) prov.value = String(u.id_proveedor);
-    costo.value = u.costo_unitario;
+    costo.value = u.costo_unitario ?? '';
     nota.innerHTML = aviso(u); nota.hidden = false;
   });
 }
@@ -1132,7 +1344,7 @@ async function editarLote(l, recargar) {
     notice: l.tiene_movimientos ? 'Este lote ya tiene movimientos. Solo puedes corregir proveedor, código y caducidad.' : '',
     onSubmit: async (d) => {
       await db.rpc('lote_modificar', conUsuario({ p_id: l.id_lote, p_id_producto: Number(d.id_producto ?? l.id_producto), p_id_proveedor: Number(d.id_proveedor),
-        p_codigo_lote: d.codigo_lote, p_fecha_caducidad: d.fecha_caducidad, p_cantidad: d.cantidad_inicial ?? l.cantidad_inicial, p_costo_unitario: d.costo_unitario ?? l.costo_unitario }));
+        p_codigo_lote: d.codigo_lote, p_fecha_caducidad: d.fecha_caducidad, p_cantidad: d.cantidad_inicial ?? l.cantidad_inicial, p_costo_unitario: d.costo_unitario ?? l.costo_unitario ?? null, p_version: l.actualizado_en }));
       toast('Lote actualizado.'); recargar();
     }
   });
@@ -1174,8 +1386,9 @@ async function accionLote(accion, l, recargar) {
     }
     if (accion === 'desbloquear') { await db.rpc('lote_desbloquear', conUsuario({ p_id: l.id_lote })); toast(`Lote ${l.codigo_lote} desbloqueado.`); }
     if (accion === 'eliminar') {
-      if (!await confirmar({ title: `Eliminar lote ${l.codigo_lote}`, message: 'Solo para capturas erróneas: el lote se borra por completo. Si ya tuvo ventas o mermas no se puede eliminar.', okLabel: 'Eliminar lote', danger: true })) return;
-      await db.rpc('lote_eliminar', conUsuario({ p_id: l.id_lote })); toast(`Lote ${l.codigo_lote} eliminado.`);
+      const motivo = await confirmar({ title: `Eliminar lote ${l.codigo_lote}`, message: 'Solo para capturas erróneas: el lote sale del inventario y queda guardado en el <b>Histórico</b>. Si ya tuvo ventas o mermas no se puede eliminar.', okLabel: 'Eliminar lote', danger: true, reason: 'Motivo de la eliminación' });
+      if (!motivo) return;
+      await db.rpc('lote_eliminar', conUsuario({ p_id: l.id_lote, p_motivo: motivo })); toast(`Lote ${l.codigo_lote} se movió al histórico.`);
     }
     closeModal(); recargar();
   } catch (e) { fallo(e); }
@@ -1202,8 +1415,9 @@ async function verLote(id, recargar) {
         <div><dt>Caducidad</dt><dd>${fecha(l.fecha_caducidad)} · ${dias(l.dias_restantes)}</dd></div>
         <div><dt>Estado</dt><dd>${pill(l.semaforo)}</dd></div>
         <div><dt>Existencia</dt><dd>${int(l.cantidad_disponible)} de ${int(l.cantidad_inicial)} ${esc(l.unidad)}</dd></div>
-        <div><dt>Costo unitario</dt><dd>${money(l.costo_unitario)}</dd></div>
-        <div><dt>Valor de existencia</dt><dd>${money(l.valor_existencia)}</dd></div>
+        ${puede('costos.ver') ? `<div><dt>Costo unitario</dt><dd>${money(l.costo_unitario)}</dd></div>
+        <div><dt>Valor de existencia</dt><dd>${money(l.valor_existencia)}</dd></div>` : ''}
+        ${l.registrado_por ? `<div><dt>Registró la entrada</dt><dd>${esc(l.registrado_por)}</dd></div>` : ''}
         <div><dt>Entrada</dt><dd>${fechaHora(l.fecha_entrada)}</dd></div>
       </dl>
       <h3>Historial de movimientos</h3>
@@ -1244,8 +1458,9 @@ async function paginaLotes() {
         </div>
         <div class="chips" role="group" aria-label="Filtrar por semáforo">${FILTROS.map(([v, l]) => `<button class="chip" type="button" data-f="${v}" aria-pressed="${st.estado === v}">${l}</button>`).join('')}</div>
       </div>
-      <div class="table-wrap"><table><thead><tr><th>Lote</th><th>Producto</th><th class="hide-sm">Proveedor</th><th class="num">Existencia</th><th class="num">Días</th><th>Semáforo</th><th class="num hide-sm">Valor</th><th class="num">Acciones</th></tr></thead>
+      <div class="table-wrap"><table id="tablaL"><thead><tr>${th('Lote', '', 'codigo_lote')}${th('Producto', '', 'producto')}${th('Proveedor', 'hide-sm', 'proveedor')}${th('Existencia', 'num', 'cantidad_disponible')}${th('Días', 'num', 'dias_restantes')}${th('Semáforo', '', 'semaforo')}${th('Valor', 'num hide-sm col-costo', 'valor_existencia')}<th class="num">Acciones</th></tr></thead>
       <tbody id="rows">${loadingRow(8)}</tbody></table></div>
+      <div class="pager" id="pie"></div>
     </div>`;
   let datos = [];
   const marca = view.firstElementChild, vivo = () => marca.isConnected;
@@ -1255,22 +1470,24 @@ async function paginaLotes() {
     else if (['ROJO', 'AMARILLO', 'VERDE', 'CADUCADO', 'BLOQUEADO', 'AGOTADO'].includes(st.estado)) where.push(['semaforo', 'eq', st.estado]);
     if (st.vence !== '' && !isNaN(Number(st.vence))) where.push(['dias_restantes', 'lte', Number(st.vence)]);
     const t = limpia(st.texto);
+    let total = 0;
     try {
-      datos = await db.list('v_lote_detalle', { where, or: t ? [['codigo_lote', 'ilike', `*${t}*`], ['producto', 'ilike', `*${t}*`], ['proveedor', 'ilike', `*${t}*`], ['sku', 'ilike', `*${t}*`]] : null, order: 'fecha_caducidad.asc,id_lote.asc' });
+      ({ rows: datos, total } = await lista.traer({ where, or: t ? [['codigo_lote', 'ilike', `*${t}*`], ['producto', 'ilike', `*${t}*`], ['proveedor', 'ilike', `*${t}*`], ['sku', 'ilike', `*${t}*`]] : null }));
     } catch (e) { if (vivo()) $('#rows').innerHTML = emptyRow(8, 'No se pudo cargar el listado', ' ' + e.message); return; }
     if (!vivo()) return;
-    $('#cuenta').textContent = `${datos.length} ${datos.length === 1 ? 'lote' : 'lotes'}`;
+    $('#cuenta').textContent = pl(total, 'lote', 'lotes');
     $('#rows').innerHTML = datos.length ? datos.map((l) => `<tr class="click" data-id="${l.id_lote}">
       <td>${lotLabel(l.codigo_lote, l.fecha_caducidad)}</td><td>${esc(l.producto)}</td><td class="hide-sm">${esc(l.proveedor)}</td>
       <td class="num">${int(l.cantidad_disponible)} <span class="muted">/ ${int(l.cantidad_inicial)}</span></td><td class="num">${dias(l.dias_restantes)}</td>
-      <td>${pill(l.semaforo)}</td><td class="num hide-sm">${money(l.valor_existencia)}</td>
+      <td>${pill(l.semaforo)}</td><td class="num hide-sm col-costo">${money(l.valor_existencia)}</td>
       <td><div class="row-actions">${puede('lotes.editar') && l.cantidad_disponible === 0 ? btn('reabastecer', 'Reabastecer', 'plus', 'primary') : ''}${puede('lotes.editar') ? btn('editar', 'Editar', 'edit') : ''}${puede('inventario.ajustar') && l.cantidad_disponible > 0 ? btn('merma', 'Merma', 'drop') : ''}
         ${puede('lotes.editar') ? (l.estado === 'BLOQUEADO' ? btn('desbloquear', 'Desbloquear', 'unlock') : btn('bloquear', 'Bloquear', 'lock')) : ''}
         ${puede('registros.eliminar') ? btn('eliminar', 'Eliminar', 'trash', 'danger', l.tiene_movimientos ? 'disabled title="Tiene movimientos: no se puede eliminar"' : '') : ''}
         ${!puede('lotes.editar') && !puede('inventario.ajustar') ? btn('ver', 'Ver', 'search') : ''}</div></td></tr>`).join('')
       : emptyRow(8, 'No hay lotes con este filtro', ' Cambia el filtro o registra una entrada de lote.');
   };
-  const guarda = () => store.set('filtro.lotes', st);
+  const lista = listaServidor({ vista: 'v_lote_detalle', pk: 'id_lote', defecto: 'fecha_caducidad.asc', tabla: $('#tablaL'), pie: $('#pie'), recargar: () => cargar() });
+  const guarda = () => { store.set('filtro.lotes', st); lista.reinicia(); };
   $('#q').addEventListener('input', debounce((e) => { st.texto = e.target.value; guarda(); cargar(); }));
   $('#vence').addEventListener('input', debounce((e) => { st.vence = e.target.value; guarda(); cargar(); }));
   $$('[data-f]').forEach((b) => b.addEventListener('click', () => { st.estado = b.dataset.f; guarda(); $$('[data-f]').forEach((x) => x.setAttribute('aria-pressed', x === b)); cargar(); }));
@@ -1324,8 +1541,9 @@ async function paginaVentas() {
           <div class="seg" role="group" aria-label="Estado">${[['todas', 'Todas'], ['REGISTRADA', 'Registradas'], ['CANCELADA', 'Canceladas']].map(([v, l]) => `<button type="button" data-e="${v}" aria-pressed="${st.estado === v}">${l}</button>`).join('')}</div>
         </div>
       </div>
-      <div class="table-wrap"><table><thead><tr><th>Folio</th><th>Fecha</th><th>Cliente</th><th class="num hide-sm">Unidades</th><th class="num">Total</th><th class="num hide-sm">Margen</th><th>Estado</th><th class="num">Acciones</th></tr></thead>
+      <div class="table-wrap"><table id="tablaV"><thead><tr>${th('Folio', '', 'id_venta')}${th('Fecha', '', 'fecha')}${th('Cliente', '', 'cliente')}${th('Unidades', 'num hide-sm', 'unidades')}${th('Total', 'num', 'total')}${th('Margen', 'num hide-sm col-costo', 'margen_bruto')}${th('Estado', '', 'estado')}<th class="num">Acciones</th></tr></thead>
       <tbody id="rows">${loadingRow(8)}</tbody></table></div>
+      <div class="pager" id="pie"></div>
     </div>`;
 
   let productos = [];
@@ -1391,24 +1609,26 @@ async function paginaVentas() {
   const cargar = async () => {
     const where = [];
     if (st.estado !== 'todas') where.push(['estado', 'eq', st.estado]);
-    if (st.desde) where.push(['fecha', 'gte', new Date(st.desde + 'T00:00:00').toISOString()]);
-    if (st.hasta) where.push(['fecha', 'lt', new Date(new Date(st.hasta + 'T00:00:00').getTime() + 864e5).toISOString()]);
+    if (st.desde) where.push(['fecha', 'gte', inicioDia(st.desde)]);
+    if (st.hasta) where.push(['fecha', 'lt', inicioDia(sumaDias(st.hasta, 1))]);
     const t = limpia(st.texto);
     const folio = t.match(/^v?-?0*(\d+)$/i);
     let or = null;
     if (folio) where.push(['id_venta', 'eq', folio[1]]);
     else if (t) or = [['cliente', 'ilike', `*${t}*`], ['folio', 'ilike', `*${t}*`]];
-    try { datos = await db.list('v_venta_resumen', { where, or, order: 'fecha.desc', limit: 300 }); }
+    let total = 0;
+    try { ({ rows: datos, total } = await lista.traer({ where, or })); }
     catch (e) { if (vivo()) $('#rows').innerHTML = emptyRow(8, 'No se pudo cargar el listado', ' ' + e.message); return; }
     if (!vivo()) return;
-    $('#cuenta').textContent = `${datos.length} ${datos.length === 1 ? 'venta' : 'ventas'}`;
+    $('#cuenta').textContent = pl(total, 'venta', 'ventas');
     $('#rows').innerHTML = datos.length ? datos.map((v) => `<tr class="click${v.estado === 'CANCELADA' ? ' off' : ''}" data-id="${v.id_venta}">
       <td class="mono">${esc(v.folio)}</td><td>${fechaHora(v.fecha)}</td><td>${esc(v.cliente)}</td><td class="num hide-sm">${int(v.unidades)}</td>
-      <td class="num">${money(v.total)}</td><td class="num hide-sm">${money(v.margen_bruto)}</td><td>${pill(v.estado)}</td>
+      <td class="num">${money(v.total)}</td><td class="num hide-sm col-costo">${money(v.margen_bruto)}</td><td>${pill(v.estado)}</td>
       <td><div class="row-actions">${btn('ver', 'Ver', 'search')}${puede('ventas.cancelar') ? btn('cancelar', 'Cancelar', 'ban', 'danger', v.estado === 'CANCELADA' ? 'disabled' : '') : ''}</div></td></tr>`).join('')
       : emptyRow(8, 'Sin ventas con este filtro', ' Cambia las fechas o el texto de búsqueda.');
   };
-  const guarda = () => store.set('filtro.ventas', st);
+  const lista = listaServidor({ vista: 'v_venta_resumen', pk: 'id_venta', defecto: 'fecha.desc', tabla: $('#tablaV'), pie: $('#pie'), recargar: () => cargar() });
+  const guarda = () => { store.set('filtro.ventas', st); lista.reinicia(); };
   $('#q').addEventListener('input', debounce((e) => { st.texto = e.target.value; guarda(); cargar(); }));
   $('#desde').addEventListener('change', (e) => { st.desde = e.target.value; guarda(); cargar(); });
   $('#hasta').addEventListener('change', (e) => { st.hasta = e.target.value; guarda(); cargar(); });
@@ -1433,14 +1653,19 @@ async function cancelarVenta(v, recargar) {
 }
 async function verVenta(v, recargar) {
   const ov = openModal({ title: `Venta ${v.folio}`, size: 'lg', body: '<div class="loading"><div class="skeleton"></div></div>',
-    foot: puede('ventas.cancelar') ? `<span class="spacer"></span>${btn('cancelar', 'Cancelar venta', 'ban', 'danger', v.estado === 'CANCELADA' ? 'disabled' : '')}` : '' });
-  if ($('.modal-foot', ov)) $('.modal-foot', ov).addEventListener('click', (e) => { if (e.target.closest('[data-action="cancelar"]')) cancelarVenta(v, recargar); });
+    foot: `${btn('comprobante', 'Imprimir comprobante', 'log')}<span class="spacer"></span>${puede('ventas.cancelar') ? btn('cancelar', 'Cancelar venta', 'ban', 'danger', v.estado === 'CANCELADA' ? 'disabled' : '') : ''}` });
+  let salidas = null;
+  $('.modal-foot', ov).addEventListener('click', (e) => {
+    if (e.target.closest('[data-action="cancelar"]')) cancelarVenta(v, recargar);
+    if (e.target.closest('[data-action="comprobante"]')) { if (salidas) imprimirComprobante(v, salidas); else toast('Espera a que cargue el detalle.', true); }
+  });
   try {
     const movs = await db.list('v_movimiento_detalle', { where: [['id_venta', 'eq', v.id_venta]], order: 'id_movimiento.asc' });
+    salidas = movs.filter((m) => m.tipo === 'VENTA');
     $('.modal-body', ov).innerHTML = `
       ${v.estado === 'CANCELADA' ? `<div class="notice bad"><b>Cancelada</b> el ${fechaHora(v.fecha_cancelacion)}: ${esc(v.motivo_cancelacion)}</div>` : ''}
       <dl class="facts"><div><dt>Cliente</dt><dd>${esc(v.cliente)}</dd></div><div><dt>Fecha</dt><dd>${fechaHora(v.fecha)}</dd></div>
-        <div><dt>Total</dt><dd>${money(v.total)}</dd></div><div><dt>Margen bruto</dt><dd>${money(v.margen_bruto)}</dd></div>
+        <div><dt>Total</dt><dd>${money(v.total)}</dd></div>${puede('costos.ver') ? `<div><dt>Margen bruto</dt><dd>${money(v.margen_bruto)}</dd></div>` : ''}
         <div><dt>Lotes usados</dt><dd>${int(v.lotes_usados)}</dd></div><div><dt>Registró</dt><dd>${esc(v.usuario)}</dd></div><div><dt>Estado</dt><dd>${pill(v.estado)}</dd></div></dl>
       <h3>Salidas por lote</h3>
       <div class="table-wrap card"><table><thead><tr><th>Movimiento</th><th>Lote</th><th>Producto</th><th class="num">Cantidad</th><th class="num">Precio</th><th class="num">Importe</th></tr></thead><tbody>
@@ -1449,13 +1674,31 @@ async function verVenta(v, recargar) {
   } catch (e) { $('.modal-body', ov).innerHTML = `<div class="notice bad">${esc(e.message)}</div>`; }
 }
 
+// Comprobante interno de la venta, listo para imprimir o guardar como PDF.
+function imprimirComprobante(v, salidas) {
+  const doc = document.createElement('div');
+  doc.className = 'doc';
+  doc.innerHTML = `<header><b>LoteSmart</b><span>Comprobante de venta ${esc(v.folio)}</span></header>
+    ${v.estado === 'CANCELADA' ? `<p class="doc-cancel">VENTA CANCELADA el ${fechaHora(v.fecha_cancelacion)}: ${esc(v.motivo_cancelacion)}</p>` : ''}
+    <p>Cliente: <b>${esc(v.cliente)}</b><br>Fecha: ${fechaHora(v.fecha)}<br>Registró: ${esc(v.usuario)}</p>
+    <table><thead><tr><th>Producto</th><th>Lote</th><th>Caducidad</th><th class="num">Cantidad</th><th class="num">Precio</th><th class="num">Importe</th></tr></thead><tbody>
+    ${salidas.map((m) => `<tr><td>${esc(m.producto)}</td><td class="mono">${esc(m.codigo_lote)}</td><td>${fecha(m.fecha_caducidad)}</td><td class="num">${int(m.cantidad)}</td><td class="num">${money(m.precio_unitario)}</td><td class="num">${money(m.cantidad * m.precio_unitario)}</td></tr>`).join('')}
+    </tbody><tfoot><tr><td colspan="5">Total</td><td class="num">${money(v.total)}</td></tr></tfoot></table>
+    <p class="muted">Comprobante interno. No es una factura fiscal.</p>`;
+  document.body.append(doc);
+  document.body.classList.add('imprime-doc');
+  window.addEventListener('afterprint', () => { doc.remove(); document.body.classList.remove('imprime-doc'); }, { once: true });
+  window.print();
+}
+
 /* =====================================================================
    TRAZABILIDAD
    ===================================================================== */
 async function paginaTrazabilidad() {
   const st = store.get('filtro.traz', { modo: 'lote' });
-  view.innerHTML = `<div class="page-head"><div><h1>Trazabilidad</h1><p>Ante un retiro sanitario: elige el producto y el lote, y ve exactamente a qué clientes llegó, con su teléfono para avisarles. También puedes ver qué lotes recibió un cliente.</p></div></div>
-    <div class="card card-pad" style="display:flex;flex-direction:column;gap:12px">
+  view.innerHTML = `<div class="print-only rep-brand"><b>LoteSmart</b> · Trazabilidad · generado por ${esc(auth.nombre)} · ${fechaHora(new Date().toISOString())}</div>
+    <div class="page-head"><div><h1>Trazabilidad</h1><p>Ante un retiro sanitario: elige el producto y el lote, y ve exactamente a qué clientes llegó, con su teléfono para avisarles. También puedes ver qué lotes recibió un cliente.</p></div></div>
+    <div class="card card-pad no-print" style="display:flex;flex-direction:column;gap:12px">
       <div class="seg" role="group" aria-label="Buscar por" style="align-self:flex-start">
         <button type="button" data-modo="lote" aria-pressed="${st.modo === 'lote'}">Por lote</button>
         <button type="button" data-modo="cliente" aria-pressed="${st.modo === 'cliente'}">Por cliente</button>
@@ -1470,29 +1713,40 @@ async function paginaTrazabilidad() {
     </div>
     <div id="res"></div>`;
   const res0 = $('#res');
-  let lotes = [], seq = 0;
-  try {
-    lotes = await db.list('v_lote_detalle', { select: 'id_lote,codigo_lote,producto,sku,proveedor,fecha_caducidad,cantidad_disponible,cantidad_inicial,unidad,semaforo', order: 'codigo_lote.asc' });
-  } catch (e) { return fallo(e); }
+  let lotes = [], seq = 0, pedido = 0;
+  const CAMPOS_LOTE = 'id_lote,codigo_lote,producto,sku,proveedor,fecha_caducidad,cantidad_disponible,cantidad_inicial,unidad,semaforo';
+  let productosT;
+  try { productosT = (await db.list('v_producto', { select: 'sku,nombre,lotes', where: [['lotes', 'gt', 0]], order: 'nombre.asc,sku.asc' })); }
+  catch (e) { return fallo(e); }
   if (!res0.isConnected) return;
-  // Catálogo: producto → lote (el usuario solo elige, no escribe).
-  const productosT = [...new Map(lotes.map((l) => [l.sku, l.producto])).entries()].sort((a, b) => a[1].localeCompare(b[1], 'es'));
-  $('#selProdT').innerHTML = '<option value="">Elige un producto…</option>' + productosT.map(([sku, nom]) => `<option value="${esc(sku)}">${esc(nom)} · ${esc(sku)}</option>`).join('');
-  const llenaLotes = (sku, idSel) => {
-    const ls = lotes.filter((l) => l.sku === sku).sort((a, b) => a.fecha_caducidad.localeCompare(b.fecha_caducidad));
-    $('#selLote').disabled = !sku;
-    $('#selLote').innerHTML = !sku ? '<option value="">Primero elige un producto</option>'
-      : '<option value="">Elige un lote…</option>' + ls.map((l) => `<option value="${l.id_lote}"${l.id_lote === idSel ? ' selected' : ''}>${esc(l.codigo_lote)} · caduca ${cadCorta(l.fecha_caducidad)} · ${esc(ESTADO_TXT[l.semaforo] || l.semaforo)}</option>`).join('');
+  // Catálogo: producto → lote (el usuario solo elige, no escribe). Los lotes se piden al elegir.
+  $('#selProdT').innerHTML = '<option value="">Elige un producto…</option>' + productosT.map((p) => `<option value="${esc(p.sku)}">${esc(p.nombre)} · ${esc(p.sku)}</option>`).join('');
+  const llenaLotes = async (sku, idSel) => {
+    const mio = ++pedido;
+    $('#selLote').disabled = true;
+    $('#selLote').innerHTML = `<option value="">${sku ? 'Cargando…' : 'Primero elige un producto'}</option>`;
+    if (!sku) { lotes = []; return []; }
+    const ls = await db.list('v_lote_detalle', { select: CAMPOS_LOTE, where: [['sku', 'eq', sku]], order: 'fecha_caducidad.asc,id_lote.asc' });
+    if (!res0.isConnected || mio !== pedido) return [];
+    lotes = ls;
+    $('#selLote').disabled = false;
+    $('#selLote').innerHTML = '<option value="">Elige un lote…</option>' + ls.map((l) => `<option value="${l.id_lote}"${l.id_lote === idSel ? ' selected' : ''}>${esc(l.codigo_lote)} · caduca ${cadCorta(l.fecha_caducidad)} · ${esc(ESTADO_TXT[l.semaforo] || l.semaforo)}</option>`).join('');
     return ls;
+  };
+  const loteDe = async (id) => (await db.list('v_lote_detalle', { select: CAMPOS_LOTE, where: [['id_lote', 'eq', id]], limit: 1 }))[0];
+  const botonesDoc = `<span class="no-print" style="display:inline-flex;gap:6px"><button class="btn sm" type="button" id="csvT">${icon('log')}Exportar CSV</button><button class="btn sm" type="button" id="prnT">${icon('archive')}Imprimir / PDF</button></span>`;
+  const enlazaDoc = (nombre, cols, filas) => {
+    $('#csvT').addEventListener('click', () => descargarCsv(`lotesmart_trazabilidad_${nombre}_${hoyISO()}.csv`, cols, filas));
+    $('#prnT').addEventListener('click', () => window.print());
   };
 
   // Muestra a qué clientes llegó un lote.
   const mostrarLote = async (l) => {
     const mio = ++seq;
     if ($('#selProdT').value !== l.sku) $('#selProdT').value = l.sku;
-    llenaLotes(l.sku, l.id_lote);
     res0.innerHTML = '<div class="card loading"><div class="skeleton"></div></div>';
     try {
+      await llenaLotes(l.sku, l.id_lote);
       const [traz, movs] = await Promise.all([
         db.list('v_trazabilidad', { where: [['id_lote', 'eq', l.id_lote]], order: 'fecha.desc' }),
         db.list('v_movimiento_detalle', { where: [['id_lote', 'eq', l.id_lote]], order: 'fecha.desc,id_movimiento.desc' })
@@ -1503,19 +1757,20 @@ async function paginaTrazabilidad() {
       const unidades = activos.reduce((a, x) => a + Number(x.cantidad), 0);
       res0.innerHTML = `<div class="grid-2">
         <div class="card"><div class="card-head"><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">${lotLabel(l.codigo_lote, l.fecha_caducidad)}<span>${esc(l.producto)}</span>${pill(l.semaforo)}</div>
-          <span class="muted">${pl(clientes, 'cliente', 'clientes')} · ${pl(unidades, 'unidad vendida', 'unidades vendidas')}</span></div>
+          <span class="muted">${pl(clientes, 'cliente', 'clientes')} · ${pl(unidades, 'unidad vendida', 'unidades vendidas')}</span>${botonesDoc}</div>
           <div class="table-wrap"><table><thead><tr><th>Cliente</th><th>Teléfono</th><th>Folio</th><th>Fecha</th><th class="num">Cantidad</th><th>Venta</th></tr></thead><tbody>
           ${traz.length ? traz.map((x) => `<tr class="${x.estado === 'CANCELADA' ? 'off' : ''}"><td><b>${esc(x.cliente)}</b></td><td class="mono nw">${esc(x.telefono || '—')}</td><td class="mono nw">${esc(x.folio)}</td>
             <td class="nw">${fecha(x.fecha)}</td><td class="num">${int(x.cantidad)}</td><td>${pill(x.estado)}</td></tr>`).join('')
             : emptyRow(6, 'Este lote todavía no se ha vendido', ' Ningún cliente lo ha recibido. Existencia: ' + int(l.cantidad_disponible) + ' de ' + int(l.cantidad_inicial) + '.')}</tbody></table></div>
           ${traz.some((x) => x.estado === 'CANCELADA') ? '<p class="muted" style="margin:0;padding:10px 16px;font-size:.82rem;border-top:1px solid var(--line)">Las ventas canceladas aparecen en gris: esas unidades regresaron a bodega.</p>' : ''}</div>
-        <div class="card"><div class="card-head"><h2>Movimientos del lote</h2><button class="btn sm" type="button" id="verL">Abrir lote</button></div>
+        <div class="card"><div class="card-head"><h2>Movimientos del lote</h2><button class="btn sm no-print" type="button" id="verL">Abrir lote</button></div>
           <div class="table-wrap"><table><tbody>
             <tr><td>Entrada</td><td>${esc(l.proveedor)}</td><td class="num">+${int(l.cantidad_inicial)}</td></tr>
             ${movs.map((m) => `<tr><td>${fecha(m.fecha)}</td><td>${TIPO_TXT[m.tipo]}${m.folio ? ` <span class="muted mono">${esc(m.folio)}</span>` : ''}</td><td class="num">${signo(m.tipo)}${int(m.cantidad)}</td></tr>`).join('')}
             <tr><td colspan="2"><b>Existencia actual</b></td><td class="num"><b>${int(l.cantidad_disponible)}</b></td></tr>
           </tbody></table></div></div></div>`;
       $('#verL').addEventListener('click', () => verLote(l.id_lote, () => paginaTrazabilidad()));
+      enlazaDoc('lote_' + l.codigo_lote, [['codigo_lote', 'Lote'], ['producto', 'Producto'], ['cliente', 'Cliente'], ['telefono', 'Teléfono'], ['folio', 'Folio'], ['fecha', 'Fecha', 'datetime'], ['cantidad', 'Cantidad', 'int'], ['estado', 'Venta']], traz);
     } catch (e) { if (mio === seq) res0.innerHTML = `<div class="notice bad">${esc(e.message)}</div>`; }
   };
 
@@ -1528,16 +1783,19 @@ async function paginaTrazabilidad() {
     res0.innerHTML = '<div class="card loading"><div class="skeleton"></div></div>';
     try {
       const rows = await db.list('v_trazabilidad', { where: [['id_cliente', 'eq', id]], order: 'fecha.desc' });
+      const ids = [...new Set(rows.map((r) => r.id_lote))];
+      const suyos = ids.length ? await db.list('v_lote_detalle', { select: CAMPOS_LOTE, where: [['id_lote', 'in', `(${ids.join(',')})`]] }) : [];
       if (!res0.isConnected || mio !== seq) return;
       const vivos = rows.filter((r) => r.estado === 'REGISTRADA');
       res0.innerHTML = `<div class="card"><div class="card-head"><h2>Lotes que recibió ${esc($('#selCli').selectedOptions[0].textContent)}</h2>
-        <span class="muted">${pl(new Set(vivos.map((r) => r.id_lote)).size, 'lote', 'lotes')} · ${pl(vivos.reduce((a, r) => a + Number(r.cantidad), 0), 'unidad', 'unidades')}</span></div>
+        <span class="muted">${pl(new Set(vivos.map((r) => r.id_lote)).size, 'lote', 'lotes')} · ${pl(vivos.reduce((a, r) => a + Number(r.cantidad), 0), 'unidad', 'unidades')}</span>${botonesDoc}</div>
         <div class="table-wrap"><table><thead><tr><th>Lote</th><th>Producto</th><th>Folio</th><th>Fecha</th><th class="num">Cantidad</th><th>Venta</th></tr></thead><tbody>
-        ${rows.length ? rows.map((r) => { const l = lotes.find((x) => x.id_lote === r.id_lote) || {};
+        ${rows.length ? rows.map((r) => { const l = suyos.find((x) => x.id_lote === r.id_lote) || {};
           return `<tr class="click${r.estado === 'CANCELADA' ? ' off' : ''}" data-id="${r.id_lote}"><td>${lotLabel(r.codigo_lote, l.fecha_caducidad || '')}</td><td>${esc(r.producto)}</td>
           <td class="mono nw">${esc(r.folio)}</td><td class="nw">${fecha(r.fecha)}</td><td class="num">${int(r.cantidad)}</td><td>${pill(r.estado)}</td></tr>`; }).join('')
           : emptyRow(6, 'Este cliente todavía no tiene compras', '')}</tbody></table></div></div>`;
-      $$('tr[data-id]', res0).forEach((tr) => tr.addEventListener('click', () => { st.modo = 'lote'; store.set('filtro.traz', st); cambiaModo(); mostrarLote(lotes.find((l) => String(l.id_lote) === tr.dataset.id)); }));
+      $$('tr[data-id]', res0).forEach((tr) => tr.addEventListener('click', () => { st.modo = 'lote'; store.set('filtro.traz', st); cambiaModo(); const l = suyos.find((x) => String(x.id_lote) === tr.dataset.id); if (l) mostrarLote(l); }));
+      enlazaDoc('cliente', [['cliente', 'Cliente'], ['codigo_lote', 'Lote'], ['producto', 'Producto'], ['folio', 'Folio'], ['fecha', 'Fecha', 'datetime'], ['cantidad', 'Cantidad', 'int'], ['estado', 'Venta']], rows);
     } catch (e) { if (mio === seq) res0.innerHTML = `<div class="notice bad">${esc(e.message)}</div>`; }
   };
 
@@ -1550,9 +1808,9 @@ async function paginaTrazabilidad() {
     if (st.modo === 'cliente') porCliente($('#selCli').value);
     else { const l = lotes.find((x) => String(x.id_lote) === $('#selLote').value); l ? mostrarLote(l) : vacio(); }
   }));
-  $('#selProdT').addEventListener('change', (e) => {
-    const ls = llenaLotes(e.target.value);
-    if (ls.length === 1) mostrarLote(ls[0]); else vacio();
+  $('#selProdT').addEventListener('change', async (e) => {
+    vacio();
+    try { const ls = await llenaLotes(e.target.value); if (ls.length === 1) mostrarLote(ls[0]); } catch (err) { fallo(err); }
   });
   $('#selLote').addEventListener('change', (e) => { const l = lotes.find((x) => String(x.id_lote) === e.target.value); l ? mostrarLote(l) : vacio(); });
   $('#selCli').addEventListener('change', (e) => porCliente(e.target.value));
@@ -1567,7 +1825,7 @@ async function paginaTrazabilidad() {
   try {
     const [primero] = await db.list('v_trazabilidad', { select: 'id_lote', where: [['estado', 'eq', 'REGISTRADA']], order: 'fecha.desc', limit: 1 });
     if (!res0.isConnected) return;
-    const l = primero && lotes.find((x) => x.id_lote === primero.id_lote);
+    const l = primero && await loteDe(primero.id_lote);
     if (l) mostrarLote(l); else vacio();
   } catch { vacio(); }
 }
@@ -1575,13 +1833,13 @@ async function paginaTrazabilidad() {
 /* =====================================================================
    AUDITORÍA
    ===================================================================== */
-const TABLA_TXT = { producto: 'Producto', proveedor: 'Proveedor', cliente: 'Cliente', lote: 'Lote', venta: 'Venta', usuario: 'Usuario', rol_permiso: 'Permisos' };
-const ACCION_TXT = { ALTA: 'Alta', MODIFICACION: 'Modificación', BAJA: 'Baja', REACTIVACION: 'Reactivación', CAMBIO_ESTADO: 'Cambio de estado', CANCELACION: 'Cancelación', ELIMINACION: 'Eliminación' };
+const TABLA_TXT = { producto: 'Producto', proveedor: 'Proveedor', cliente: 'Cliente', lote: 'Lote', venta: 'Venta', unidad_medida: 'Unidad', usuario: 'Usuario', rol_permiso: 'Permisos' };
+const ACCION_TXT = { ALTA: 'Alta', MODIFICACION: 'Modificación', BAJA: 'Baja', REACTIVACION: 'Reactivación', CAMBIO_ESTADO: 'Cambio de estado', CANCELACION: 'Cancelación', ELIMINACION: 'Eliminación', RESTAURACION: 'Restauración' };
 const CAMPO_TXT = { estado: 'Estado', codigo_lote: 'Lote', fecha_caducidad: 'Caducidad', cantidad_inicial: 'Recibido', cantidad_disponible: 'Existencia',
   costo_unitario: 'Costo', motivo_bloqueo: 'Motivo de bloqueo', id_producto: 'Producto #', id_proveedor: 'Proveedor #', sku: 'SKU', nombre: 'Nombre',
   precio_venta: 'Precio', stock_minimo: 'Stock mínimo', dias_minimos_venta: 'Vida mínima (días)', activo: 'Activo', rfc: 'RFC', telefono: 'Teléfono',
-  correo: 'Correo', imagen_path: 'Foto', email: 'Correo', id_rol: 'Rol #', rol: 'Rol', permiso: 'Permiso', id_cliente: 'Cliente #', id_unidad: 'Unidad #', motivo_cancelacion: 'Motivo', fecha_cancelacion: 'Cancelada el' };
-const OMITIR = new Set(['id_lote', 'id_venta', 'id_usuario', 'auth_id', 'creado_en', 'fecha_entrada', 'fecha', 'usuario']);
+  correo: 'Correo', imagen_path: 'Foto', email: 'Correo', id_rol: 'Rol #', rol: 'Rol', permiso: 'Permiso', id_cliente: 'Cliente #', id_unidad: 'Unidad #', motivo_cancelacion: 'Motivo', fecha_cancelacion: 'Cancelada el', motivo: 'Motivo', clave: 'Clave' };
+const OMITIR = new Set(['id_lote', 'id_venta', 'id_usuario', 'auth_id', 'creado_en', 'fecha_entrada', 'fecha', 'usuario', 'usuario_uid', 'registrado_por', 'registrado_uid', 'actualizado_en']);
 const fnFolio = (id) => 'V-' + String(id).padStart(6, '0');
 function valorBonito(k, v) {
   if (v === true || v === 'true') return 'Sí';
@@ -1615,42 +1873,118 @@ function detalleBonito(a) {
 
 async function paginaAuditoria() {
   const st = store.get('filtro.aud', { tabla: '', accion: '', texto: '' });
-  view.innerHTML = `<div class="page-head"><div><h1>Auditoría</h1><p>Bitácora automática: cada alta, cambio, baja, cancelación y eliminación queda registrada con usuario y hora. Nadie la puede editar.</p></div></div>
+  view.innerHTML = `<div class="page-head"><div><h1>Auditoría</h1><p>Bitácora automática: cada alta, cambio, baja, cancelación, eliminación y restauración queda registrada con usuario y hora. No se puede editar ni borrar.</p></div>
+      <button class="btn" type="button" id="btnCsvA">${icon('log')}Exportar CSV</button></div>
     <div class="card"><div class="card-head"><div class="toolbar" style="flex:1">
-      <select class="input" id="tabla" style="width:auto" aria-label="Tabla"><option value="">Todas las tablas</option>${['producto', 'proveedor', 'cliente', 'lote', 'venta', 'usuario', 'rol_permiso'].map((t) => `<option value="${t}"${st.tabla === t ? ' selected' : ''}>${TABLA_TXT[t]}</option>`).join('')}</select>
-      <select class="input" id="accion" style="width:auto" aria-label="Acción"><option value="">Todas las acciones</option>${['ALTA', 'MODIFICACION', 'BAJA', 'REACTIVACION', 'CAMBIO_ESTADO', 'CANCELACION', 'ELIMINACION'].map((a) => `<option${st.accion === a ? ' selected' : ''}>${a}</option>`).join('')}</select>
+      <select class="input" id="tabla" style="width:auto" aria-label="Tabla"><option value="">Todas las tablas</option>${Object.entries(TABLA_TXT).map(([v, l]) => `<option value="${v}"${st.tabla === v ? ' selected' : ''}>${l}</option>`).join('')}</select>
+      <select class="input" id="accion" style="width:auto" aria-label="Acción"><option value="">Todas las acciones</option>${Object.entries(ACCION_TXT).map(([v, l]) => `<option value="${v}"${st.accion === v ? ' selected' : ''}>${l}</option>`).join('')}</select>
       <label class="search">${icon('search')}<input class="input" id="q" type="search" placeholder="Usuario o texto del cambio" value="${esc(st.texto)}" aria-label="Buscar en auditoría"></label>
     </div><span class="muted" id="cuenta"></span></div>
-    <div class="table-wrap"><table><thead><tr><th>Fecha</th><th>Tabla</th><th class="num">Registro</th><th>Acción</th><th>Usuario</th><th>Detalle</th></tr></thead><tbody id="rows">${loadingRow(6)}</tbody></table></div></div>`;
-  const COLOR = { ALTA: 'VERDE', MODIFICACION: 'AMARILLO', BAJA: 'ROJO', REACTIVACION: 'VERDE', CAMBIO_ESTADO: 'BLOQUEADO', CANCELACION: 'ROJO', ELIMINACION: 'ROJO' };
+    <div class="table-wrap"><table id="tablaA"><thead><tr>${th('Fecha', '', 'id_auditoria')}${th('Tabla', '', 'tabla')}${th('Registro', 'num', 'id_registro')}${th('Acción', '', 'accion')}${th('Usuario', '', 'usuario')}${th('Detalle')}</tr></thead><tbody id="rows">${loadingRow(6)}</tbody></table></div>
+    <div class="pager" id="pie"></div></div>`;
+  const COLOR = { ALTA: 'VERDE', MODIFICACION: 'AMARILLO', BAJA: 'ROJO', REACTIVACION: 'VERDE', CAMBIO_ESTADO: 'BLOQUEADO', CANCELACION: 'ROJO', ELIMINACION: 'ROJO', RESTAURACION: 'VERDE' };
   const marca = view.firstElementChild, vivo = () => marca.isConnected;
-  const cargar = async () => {
+  const filtros = () => {
     const where = [];
     if (st.tabla) where.push(['tabla', 'eq', st.tabla]);
     if (st.accion) where.push(['accion', 'eq', st.accion]);
     const t = limpia(st.texto);
+    return { select: 'id_auditoria,tabla,id_registro,accion,detalle,usuario,fecha', where, or: t ? [['usuario', 'ilike', `*${t}*`], ['detalle', 'ilike', `*${t}*`]] : null };
+  };
+  const cargar = async () => {
     try {
-      const rows = await db.list('v_auditoria', { where, or: t ? [['usuario', 'ilike', `*${t}*`], ['detalle', 'ilike', `*${t}*`]] : null, order: 'id_auditoria.desc', limit: 300 });
+      const { rows, total } = await lista.traer(filtros());
       if (!vivo()) return;
-      $('#cuenta').textContent = `${rows.length} registros${rows.length === 300 ? ' (los más recientes)' : ''}`;
+      $('#cuenta').textContent = pl(total, 'registro', 'registros');
       $('#rows').innerHTML = rows.length ? rows.map((a) => `<tr><td style="white-space:nowrap">${fechaHora(a.fecha)}</td><td>${esc(TABLA_TXT[a.tabla] || a.tabla)}</td>
         <td class="num mono">${a.tabla === 'venta' ? esc(fnFolio(a.id_registro)) : a.id_registro}</td>
         <td>${pill(COLOR[a.accion], ACCION_TXT[a.accion] || a.accion)}</td><td>${esc(a.usuario)}</td><td style="min-width:260px">${detalleBonito(a)}</td></tr>`).join('')
         : emptyRow(6, 'Sin registros con este filtro', '');
-    } catch (e) { $('#rows').innerHTML = emptyRow(6, 'No se pudo cargar la auditoría', ' ' + e.message); }
+    } catch (e) { if (vivo()) $('#rows').innerHTML = emptyRow(6, 'No se pudo cargar la auditoría', ' ' + e.message); }
   };
-  const guarda = () => store.set('filtro.aud', st);
-  $('#tabla').addEventListener('change', (e) => { st.tabla = e.target.value; guarda(); cargar(); });
-  $('#accion').addEventListener('change', (e) => { st.accion = e.target.value; guarda(); cargar(); });
-  $('#q').addEventListener('input', debounce((e) => { st.texto = e.target.value; guarda(); cargar(); }));
+  const lista = listaServidor({ vista: 'v_auditoria', pk: 'id_auditoria', defecto: 'id_auditoria.desc', tabla: $('#tablaA'), pie: $('#pie'), recargar: cargar });
+  const cambia = (k, v) => { st[k] = v; store.set('filtro.aud', st); lista.reinicia(); cargar(); };
+  $('#tabla').addEventListener('change', (e) => cambia('tabla', e.target.value));
+  $('#accion').addEventListener('change', (e) => cambia('accion', e.target.value));
+  $('#q').addEventListener('input', debounce((e) => cambia('texto', e.target.value)));
+  $('#btnCsvA').addEventListener('click', async () => {
+    try {
+      const rows = await db.list('v_auditoria', { ...filtros(), order: 'id_auditoria.desc' });
+      descargarCsv(`lotesmart_auditoria_${hoyISO()}.csv`, [['fecha', 'Fecha', 'datetime'], ['tabla', 'Tabla'], ['id_registro', 'Registro', 'int'], ['accion', 'Acción'], ['usuario', 'Usuario'], ['detalle', 'Detalle']], rows);
+    } catch (e) { fallo(e); }
+  });
+  await cargar();
+}
+
+/* =====================================================================
+   HISTÓRICO DE ELIMINADOS
+   ===================================================================== */
+const RESTAURABLES = ['producto', 'proveedor', 'cliente', 'lote', 'unidad_medida', 'usuario'];
+async function paginaHistorico() {
+  const st = store.get('filtro.hist', { tabla: '', estado: 'pendientes', texto: '', desde: '', hasta: '' });
+  view.innerHTML = `<div class="page-head"><div><h1>Histórico</h1><p>Copia completa de todo lo que se eliminó: quién, cuándo y por qué. No se puede editar ni borrar. Los productos, proveedores, clientes, lotes, unidades y altas pendientes se pueden restaurar.</p></div>
+      <button class="btn" type="button" id="btnCsvH">${icon('log')}Exportar CSV</button></div>
+    <div class="card"><div class="card-head"><div class="toolbar" style="flex:1">
+      <select class="input" id="tabla" style="width:auto" aria-label="Tipo de registro"><option value="">Todos los tipos</option>${Object.entries(TABLA_TXT).filter(([v]) => v !== 'venta').map(([v, l]) => `<option value="${v}"${st.tabla === v ? ' selected' : ''}>${l}</option>`).join('')}</select>
+      <div class="seg" role="group" aria-label="Estado">${[['pendientes', 'Eliminados'], ['restaurados', 'Restaurados'], ['todos', 'Todos']].map(([v, l]) => `<button type="button" data-e="${v}" aria-pressed="${st.estado === v}">${l}</button>`).join('')}</div>
+      <label style="display:flex;align-items:center;gap:6px">Desde <input class="input" id="desde" type="date" value="${esc(st.desde)}" style="width:auto"></label>
+      <label style="display:flex;align-items:center;gap:6px">Hasta <input class="input" id="hasta" type="date" value="${esc(st.hasta)}" style="width:auto"></label>
+      <label class="search">${icon('search')}<input class="input" id="q" type="search" placeholder="Nombre, motivo o usuario" value="${esc(st.texto)}" aria-label="Buscar en el histórico"></label>
+    </div><span class="muted" id="cuenta"></span></div>
+    <div class="table-wrap"><table><thead><tr><th>Eliminado</th><th>Tipo</th><th>Registro</th><th>Motivo</th><th>Eliminó</th><th>Estado</th><th class="num">Acciones</th></tr></thead><tbody id="rows">${loadingRow(7)}</tbody></table></div>
+    <div class="pager" id="pie"></div></div>`;
+  const marca = view.firstElementChild, vivo = () => marca.isConnected;
+  let todos = [], filtrados = [], pag = 0;
+  const nombreDe = (h) => h.descripcion || (h.id_registro != null ? '#' + h.id_registro : '—');
+  const pinta = () => {
+    const t = st.texto.trim().toLowerCase();
+    filtrados = todos.filter((h) => (!st.tabla || h.tabla === st.tabla)
+      && (st.estado === 'todos' || (st.estado === 'restaurados') === !!h.restaurado_en)
+      && (!t || [nombreDe(h), h.motivo, h.eliminado_por].join(' ').toLowerCase().includes(t)));
+    pag = Math.min(pag, Math.max(0, Math.ceil(filtrados.length / POR_PAGINA) - 1));
+    $('#cuenta').textContent = pl(filtrados.length, 'registro', 'registros');
+    $('#rows').innerHTML = filtrados.length ? filtrados.slice(pag * POR_PAGINA, (pag + 1) * POR_PAGINA).map((h) => `<tr class="click" data-id="${h.id_historial}">
+      <td class="nw">${fechaHora(h.eliminado_en)}</td><td>${esc(TABLA_TXT[h.tabla] || h.tabla)}</td><td>${esc(nombreDe(h))}</td><td>${esc(h.motivo)}</td><td>${esc(h.eliminado_por)}</td>
+      <td>${h.restaurado_en ? pill('VERDE', 'Restaurado') : pill('BAJA', 'Eliminado')}</td>
+      <td><div class="row-actions">${btn('ver', 'Ver', 'search')}${puede('registros.eliminar') && !h.restaurado_en && RESTAURABLES.includes(h.tabla) ? btn('restaurar', 'Restaurar', 'restore') : ''}</div></td></tr>`).join('')
+      : emptyRow(7, 'Sin registros en el histórico', ' Aquí aparece lo que se elimine.');
+    pintaPaginador($('#pie'), pag, filtrados.length, (p) => { pag = p; pinta(); });
+  };
+  const cargar = async () => {
+    try {
+      todos = await db.rpcLista('rpt_eliminados', { p_desde: st.desde || null, p_hasta: st.hasta || null });
+      if (vivo()) pinta();
+    } catch (e) { if (vivo()) $('#rows').innerHTML = emptyRow(7, 'No se pudo cargar el histórico', ' ' + e.message); }
+  };
+  const guarda = () => store.set('filtro.hist', st);
+  const refiltra = () => { guarda(); pag = 0; pinta(); };
+  $('#tabla').addEventListener('change', (e) => { st.tabla = e.target.value; refiltra(); });
+  $('#q').addEventListener('input', debounce((e) => { st.texto = e.target.value; refiltra(); }));
+  $$('[data-e]').forEach((b) => b.addEventListener('click', () => { st.estado = b.dataset.e; $$('[data-e]').forEach((x) => x.setAttribute('aria-pressed', x === b)); refiltra(); }));
+  ['desde', 'hasta'].forEach((k) => $('#' + k).addEventListener('change', (e) => { st[k] = e.target.value; guarda(); pag = 0; cargar(); }));
+  $('#btnCsvH').addEventListener('click', () => descargarCsv(`lotesmart_historico_${hoyISO()}.csv`,
+    [['eliminado_en', 'Eliminado', 'datetime'], ['tabla', 'Tipo'], ['id_registro', 'ID', 'int'], ['descripcion', 'Registro'], ['motivo', 'Motivo'], ['eliminado_por', 'Eliminó'], ['restaurado_en', 'Restaurado', 'datetime'], ['restaurado_por', 'Restauró'], ['copia', 'Datos guardados']],
+    filtrados.map((h) => ({ ...h, copia: JSON.stringify(h.datos) }))));
+  $('#rows').addEventListener('click', async (e) => {
+    const tr = e.target.closest('tr[data-id]'); if (!tr) return;
+    const h = todos.find((x) => String(x.id_historial) === tr.dataset.id);
+    const a = e.target.closest('[data-action]');
+    if (a && a.dataset.action === 'restaurar') {
+      if (!await confirmar({ title: 'Restaurar registro', message: `<b>${esc(nombreDe(h))}</b> volverá a ${esc((TABLA_TXT[h.tabla] || h.tabla).toLowerCase())} con los mismos datos que tenía.`, okLabel: 'Restaurar' })) return;
+      try { await db.rpc('restaurar_registro', conUsuario({ p_id_historial: h.id_historial })); toast(`${nombreDe(h)} restaurado.`); } catch (err) { fallo(err); }
+      return cargar();
+    }
+    openModal({ title: `${TABLA_TXT[h.tabla] || h.tabla}: ${nombreDe(h)}`, size: 'lg',
+      body: `<dl class="facts"><div><dt>Eliminado</dt><dd>${fechaHora(h.eliminado_en)}</dd></div><div><dt>Eliminó</dt><dd>${esc(h.eliminado_por)}</dd></div><div><dt>Motivo</dt><dd>${esc(h.motivo)}</dd></div>
+        ${h.restaurado_en ? `<div><dt>Restaurado</dt><dd>${fechaHora(h.restaurado_en)} · ${esc(h.restaurado_por)}</dd></div>` : ''}</dl>
+        <h3>Datos guardados</h3><div class="table-wrap card"><table><tbody>${Object.entries(h.datos).map(([k, v]) => `<tr><th>${esc(CAMPO_TXT[k] || k)}</th><td style="overflow-wrap:anywhere">${v == null ? '—' : esc(v)}</td></tr>`).join('')}</tbody></table></div>` });
+  });
   await cargar();
 }
 
 /* =====================================================================
    REPORTEADOR
    ===================================================================== */
-const hoyISO = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
-const sumaDias = (iso, n) => { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
 const PRESETS = {
   hoy: () => [hoyISO(), hoyISO()],
   semana: () => [sumaDias(hoyISO(), -6), hoyISO()],
@@ -1711,10 +2045,35 @@ const REPORTES = [
   { id: 'kardex', titulo: 'Kardex de producto', icon: 'log', desc: 'Entradas y salidas con saldo acumulado, como la tarjeta de almacén.',
     params: ['periodo', 'producto'], rpc: 'rpt_kardex', args: (p) => ({ p_desde: p.desde, p_hasta: p.hasta, p_id_producto: p.producto ? Number(p.producto) : null }),
     cols: [['fecha', 'Fecha', 'datetime'], ['producto', 'Producto'], ['codigo_lote', 'Lote', 'mono'], ['concepto', 'Concepto', 'tipo'], ['referencia', 'Referencia'],
-      ['entrada', 'Entrada', 'int', 1], ['salida', 'Salida', 'int', 1], ['saldo', 'Saldo', 'int']],
+      ['entrada', 'Entrada', 'int', 1], ['salida', 'Salida', 'int', 1], ['saldo', 'Saldo', 'int'], ['usuario', 'Registró', 'text', 0, 'hide-sm']],
     resumen: (r, p) => [['Movimientos', int(r.length)], ['Entradas', int(sum(r, 'entrada'))], ['Salidas', int(sum(r, 'salida'))],
-      ...(p.producto && r.length ? [['Saldo final', int(r[r.length - 1].saldo)]] : [])] }
+      ...(p.producto && r.length ? [['Saldo final', int(r[r.length - 1].saldo)]] : [])] },
+  { id: 'existencias', titulo: 'Existencias por lote', icon: 'box', desc: 'Cada lote con existencia, su caducidad y proveedor, a hoy.',
+    params: [], fuente: () => db.list('v_lote_detalle', { where: [['cantidad_disponible', 'gt', 0]], order: 'producto.asc,fecha_caducidad.asc,id_lote.asc' }),
+    cols: [['codigo_lote', 'Lote', 'mono'], ['producto', 'Producto'], ['proveedor', 'Proveedor', 'text', 0, 'hide-sm'], ['cantidad_disponible', 'Existencia', 'int', 1], ['unidad', 'Unidad'],
+      ['fecha_caducidad', 'Caducidad', 'date'], ['dias_restantes', 'Días', 'dias'], ['semaforo', 'Semáforo', 'estado'], ['costo_unitario', 'Costo unitario', 'money'], ['valor_existencia', 'Valor a costo', 'money', 1]],
+    resumen: (r) => [['Lotes', int(r.length)], ['Unidades', int(sum(r, 'cantidad_disponible'))], ['Valor a costo', money(sum(r, 'valor_existencia'))]] },
+  { id: 'reorden', titulo: 'Productos por reordenar', icon: 'cart', desc: 'Productos activos por debajo de su stock mínimo y cuánto falta.',
+    params: [], fuente: async () => (await db.list('v_producto', { where: [['activo', 'eq', 'true'], ['alerta_reorden', 'eq', 'true']], order: 'nombre.asc,id_producto.asc' }))
+      .map((x) => ({ ...x, producto: x.nombre, faltante: x.stock_minimo - x.stock_vigente })),
+    cols: [['sku', 'SKU', 'mono'], ['producto', 'Producto'], ['unidad', 'Unidad'], ['stock_vigente', 'Vigente', 'int'], ['stock_vendible', 'Vendible', 'int'], ['stock_minimo', 'Mínimo', 'int'], ['faltante', 'Faltan', 'int', 1]],
+    resumen: (r) => [['Productos por reordenar', int(r.length)]] },
+  { id: 'bajas', titulo: 'Bajas, cancelaciones y eliminados', icon: 'archive', desc: 'Qué se dio de baja, canceló, eliminó o restauró, quién y cuándo.', perm: 'auditoria.ver',
+    params: ['periodo'], rpc: 'rpt_bajas', args: (p) => ({ p_desde: p.desde, p_hasta: p.hasta }),
+    cols: [['fecha', 'Fecha', 'datetime'], ['accion', 'Acción', 'accion'], ['tabla', 'Tipo', 'tabla'], ['id_registro', 'ID', 'int'], ['usuario', 'Usuario'], ['detalle', 'Detalle']],
+    resumen: (r) => [['Movimientos', int(r.length)], ...['BAJA', 'CANCELACION', 'ELIMINACION'].map((a) => [ACCION_TXT[a], int(r.filter((x) => x.accion === a).length)])] }
 ];
+// Columnas que solo ve quien tiene el permiso "costos.ver" (la base tampoco las entrega).
+const COL_COSTO = new Set(['costo', 'margen', 'margen_pct', 'valor_vigente', 'valor_en_riesgo', 'valor_no_vendible', 'valor', 'valor_costo', 'costo_total', 'costo_unitario', 'valor_existencia']);
+const COL_CANTIDAD = new Set(['unidades', 'entrada', 'salida', 'existencia', 'stock_vigente', 'stock_vendible', 'stock_no_vendible', 'cantidad', 'cantidad_disponible', 'faltante']);
+// ¿Los renglones mezclan unidades de medida distintas? Entonces las cantidades no se suman.
+function mezclaUnidades(rows) {
+  if (!rows.length) return false;
+  if ('unidad' in rows[0]) return new Set(rows.map((r) => r.unidad)).size > 1;
+  if ('producto' in rows[0]) return new Set(rows.map((r) => r.producto)).size > 1;
+  return true;
+}
+const FILTRABLES = [['proveedor', 'Proveedor'], ['cliente', 'Cliente'], ['producto', 'Producto'], ['usuario', 'Usuario'], ['estado', 'Estado'], ['semaforo', 'Semáforo'], ['tipo', 'Tipo'], ['concepto', 'Concepto'], ['accion', 'Acción'], ['tabla', 'Tabla']];
 TIPO_TXT.ENTRADA = 'Entrada';
 
 function celda(v, f) {
@@ -1729,6 +2088,8 @@ function celda(v, f) {
     case 'estado': return pill(v);
     case 'tipo': return esc(TIPO_TXT[v] || v);
     case 'dias': return dias(v);
+    case 'accion': return esc(ACCION_TXT[v] || v);
+    case 'tabla': return esc(TABLA_TXT[v] || v);
     case 'bool': return v ? '<span class="tag" style="margin:0">Reordenar</span>' : '';
     default: return esc(v);
   }
@@ -1738,7 +2099,11 @@ function csvValor(v, f) {
   if (f === 'bool') return v ? 'Sí' : 'No';
   if (f === 'datetime') { const d = new Date(v); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16).replace('T', ' '); }
   if (f === 'tipo') return TIPO_TXT[v] || v;
-  return String(v);
+  if (f === 'accion') return ACCION_TXT[v] || v;
+  if (f === 'tabla') return TABLA_TXT[v] || v;
+  const s = String(v);
+  // Un texto que empieza con = + - @ se abriría en Excel como fórmula.
+  return /^[=+\-@\t\r]/.test(s) && isNaN(Number(s)) ? "'" + s : s;
 }
 const niceMax = (m) => { if (m <= 0) return 1; const e = Math.pow(10, Math.floor(Math.log10(m))); const f = m / e; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * e; };
 const moneyCorto = (n) => n >= 1e6 ? '$' + (n / 1e6).toFixed(1) + ' M' : n >= 1e3 ? '$' + (n / 1e3).toFixed(n >= 1e4 ? 0 : 1) + ' k' : '$' + Math.round(n);
@@ -1772,11 +2137,13 @@ function graficaBarras(rows, { label, valor, titulo }) {
 
 async function paginaReportes() {
   const st = store.get('reporte', { id: 'ventas', preset: 'mes', desde: '', hasta: '', dias: 30, producto: '', canceladas: false });
+  const disponibles = REPORTES.filter((r) => !r.perm || puede(r.perm));
+  if (!disponibles.some((r) => r.id === st.id)) st.id = 'ventas';
   if (st.preset && PRESETS[st.preset]) [st.desde, st.hasta] = PRESETS[st.preset]();
   if (!st.desde) [st.desde, st.hasta] = PRESETS.mes();
   view.innerHTML = `
     <div class="page-head no-print"><div><h1>Reportes</h1><p>Elige un reporte, ajusta el periodo y genera. Puedes exportarlo a Excel (CSV) o imprimirlo / guardarlo como PDF.</p></div></div>
-    <div class="rep-pick no-print" role="tablist" aria-label="Tipo de reporte">${REPORTES.map((r) => `<button type="button" class="rep-opt" role="tab" data-rep="${r.id}" aria-selected="${st.id === r.id}">
+    <div class="rep-pick no-print" role="tablist" aria-label="Tipo de reporte">${disponibles.map((r) => `<button type="button" class="rep-opt" role="tab" data-rep="${r.id}" aria-selected="${st.id === r.id}">
       ${icon(r.icon)}<span><b>${esc(r.titulo)}</b><small>${esc(r.desc)}</small></span></button>`).join('')}</div>
     <div class="card no-print"><div class="card-pad rep-params" id="params"></div></div>
     <div id="salida"></div>`;
@@ -1802,72 +2169,98 @@ async function paginaReportes() {
     $$('[data-preset]', $('#params')).forEach((b) => b.addEventListener('click', () => {
       st.preset = b.dataset.preset; [st.desde, st.hasta] = PRESETS[st.preset](); guarda(); pintaParams(); generar();
     }));
-    const onDate = () => { st.desde = $('#pDesde').value; st.hasta = $('#pHasta').value; st.preset = ''; guarda(); $$('[data-preset]').forEach((x) => x.setAttribute('aria-pressed', 'false')); };
+    const onDate = () => { st.desde = $('#pDesde').value; st.hasta = $('#pHasta').value; st.preset = ''; guarda(); $$('[data-preset]').forEach((x) => x.setAttribute('aria-pressed', 'false')); generar(); };
     if ($('#pDesde')) { $('#pDesde').addEventListener('change', onDate); $('#pHasta').addEventListener('change', onDate); }
-    if ($('#pDias')) $('#pDias').addEventListener('change', (e) => { st.dias = e.target.value; guarda(); });
+    if ($('#pDias')) $('#pDias').addEventListener('change', (e) => { st.dias = e.target.value; guarda(); generar(); });
     if ($('#pProd')) $('#pProd').addEventListener('change', (e) => { st.producto = e.target.value; guarda(); generar(); });
     if ($('#pCanc')) $('#pCanc').addEventListener('change', (e) => { st.canceladas = e.target.checked; guarda(); generar(); });
     $('#btnGen').addEventListener('click', generar);
     $('#btnCsv').addEventListener('click', exportar);
     $('#btnPrint').addEventListener('click', () => window.print());
-    if (ultimo && ultimo.r.id === st.id) { $('#btnCsv').disabled = false; $('#btnPrint').disabled = false; }
+    if (ultimo && ultimo.r.id === st.id) { $('#btnCsv').disabled = !ultimo.rows.length; $('#btnPrint').disabled = false; }
   };
 
+  let pedido = 0;
+  // Nunca se puede exportar un resultado que no corresponde a los parámetros en pantalla.
+  const invalida = () => { ultimo = null; ++pedido; $('#salida').innerHTML = ''; $('#btnCsv').disabled = true; $('#btnPrint').disabled = true; };
   const generar = async () => {
     const r = R();
     const p = { desde: st.desde, hasta: st.hasta, dias: parseInt(st.dias, 10), producto: st.producto, canceladas: !!st.canceladas };
+    invalida();
+    const mio = pedido;
     if (r.params.includes('periodo')) {
       if (!p.desde || !p.hasta) return toast('Elige la fecha inicial y final del periodo.', true);
       if (p.desde > p.hasta) return toast('La fecha "Desde" debe ser anterior o igual a "Hasta".', true);
     }
     if (r.params.includes('dias') && !(p.dias >= 0)) return toast('Escribe un número de días válido.', true);
     $('#salida').innerHTML = '<div class="card loading"><div class="skeleton" style="max-width:420px;margin:0 auto"></div></div>';
-    $('#btnCsv').disabled = true; $('#btnPrint').disabled = true;
     try {
-      const [rows, porDia] = await Promise.all([db.rpc(r.rpc, r.args(p)), r.dias ? db.rpc('rpt_ventas_dia', { p_desde: p.desde, p_hasta: p.hasta }) : null]);
-      if (!marca.isConnected || R().id !== r.id) return;
-      ultimo = { r, p, rows };
-      const parametros = [
-        r.params.includes('periodo') ? `Periodo: ${fecha(p.desde)} al ${fecha(p.hasta)}` : '',
-        r.params.includes('dias') ? `Vencen en ${p.dias} días o menos` : '',
-        r.params.includes('producto') ? `Producto: ${p.producto ? esc((productos.find((x) => String(x.id_producto) === String(p.producto)) || {}).nombre || '') : 'todos'}` : '',
-        r.params.includes('canceladas') ? (p.canceladas ? 'Incluye canceladas' : 'Sin canceladas') : '',
-        !r.params.length ? `Corte al ${fecha(hoyISO())}` : ''
-      ].filter(Boolean).join(' · ');
-      const cols = r.cols, totCols = cols.filter((c) => c[3]);
-      const resumen = r.resumen(rows, p);
-      $('#salida').innerHTML = `<article class="card rep-out">
+      const [todas, porDia] = await Promise.all([r.fuente ? r.fuente(p) : db.rpcLista(r.rpc, r.args(p)), r.dias ? db.rpcLista('rpt_ventas_dia', { p_desde: p.desde, p_hasta: p.hasta }) : null]);
+      if (!marca.isConnected || mio !== pedido) return;
+      pinta(r, p, todas, porDia);
+    } catch (e) { if (marca.isConnected && mio === pedido) $('#salida').innerHTML = `<div class="notice bad">${esc(e.message)}</div>`; }
+  };
+
+  const pinta = (r, p, todas, porDia) => {
+    const verCostos = puede('costos.ver');
+    const cols = r.cols.filter((c) => verCostos || !COL_COSTO.has(c[0]));
+    const parametros = [
+      r.params.includes('periodo') ? `Periodo: ${fecha(p.desde)} al ${fecha(p.hasta)}` : '',
+      r.params.includes('dias') ? `Vencen en ${p.dias} días o menos` : '',
+      r.params.includes('producto') ? `Producto: ${p.producto ? esc((productos.find((x) => String(x.id_producto) === String(p.producto)) || {}).nombre || '') : 'todos'}` : '',
+      r.params.includes('canceladas') ? (p.canceladas ? 'Incluye canceladas' : 'Sin canceladas') : '',
+      !r.params.length ? `Corte al ${fecha(hoyISO())}` : ''
+    ].filter(Boolean).join(' · ');
+    const filtros = FILTRABLES.filter(([k]) => cols.some((c) => c[0] === k))
+      .map(([k, titulo]) => ({ k, titulo, valores: [...new Set(todas.map((x) => x[k]).filter((v) => v != null && v !== ''))].sort((a, b) => String(a).localeCompare(String(b), 'es')) }))
+      .filter((f) => f.valores.length > 1);
+    const textoValor = (k, v) => (k === 'estado' || k === 'semaforo' ? ESTADO_TXT[v] : k === 'tipo' || k === 'concepto' ? TIPO_TXT[v] : k === 'accion' ? ACCION_TXT[v] : k === 'tabla' ? TABLA_TXT[v] : null) || v;
+    $('#salida').innerHTML = `${todas.length > 1 ? `<div class="card card-pad no-print toolbar" style="margin-bottom:14px"><span class="label">Filtrar resultado</span>
+        ${filtros.map((f) => `<select class="input" data-fk="${f.k}" style="width:auto;max-width:220px" aria-label="${f.titulo}"><option value="">${f.titulo}: todos</option>${f.valores.map((v) => `<option value="${esc(v)}">${esc(textoValor(f.k, v))}</option>`).join('')}</select>`).join('')}
+        <label class="search">${icon('search')}<input class="input" id="fTexto" type="search" placeholder="Buscar en el resultado" aria-label="Buscar en el resultado"></label></div>` : ''}
+      <article class="card rep-out">
         <header class="rep-head">
           <div class="print-only rep-brand"><b>LoteSmart</b> · Inventario por lotes FEFO</div>
-          <div><h2>${esc(r.titulo)}</h2><p class="muted" style="margin:4px 0 0">${parametros}</p></div>
+          <div><h2>${esc(r.titulo)}</h2><p class="muted" style="margin:4px 0 0">${parametros}<span id="repFiltros"></span></p></div>
           <p class="muted rep-meta">Generado por ${esc(auth.nombre)} · ${fechaHora(new Date().toISOString())}</p>
         </header>
-        <div class="rep-kpis">${resumen.map(([k, v, d]) => `<div><span class="label">${esc(k)}</span><b>${v}</b>${d ? `<small class="muted">${esc(d)}</small>` : ''}</div>`).join('')}</div>
-        ${rows.length && porDia && porDia.some((x) => Number(x.importe) > 0) ? graficaDias(porDia) : ''}
-        ${rows.length && r.barras ? graficaBarras(rows, r.barras) : ''}
-        <div class="table-wrap"><table class="rep-table"><thead><tr>${cols.map(([k, t, f, , cls]) => `<th class="${['money', 'int', 'pct', 'dias'].includes(f) ? 'num' : ''} ${cls || ''}">${esc(t)}</th>`).join('')}</tr></thead>
-          <tbody>${rows.length ? rows.map((x) => `<tr>${cols.map(([k, , f, , cls]) => `<td class="${['money', 'int', 'pct', 'dias'].includes(f) ? 'num' : ''} ${cls || ''}">${celda(x[k], f)}</td>`).join('')}</tr>`).join('')
-            : emptyRow(cols.length, 'Sin datos para estos parámetros', ' Prueba con otro periodo.')}</tbody>
-          ${rows.length && totCols.length ? `<tfoot><tr>${cols.map(([k, t, f, tot, cls], i) => `<td class="${['money', 'int', 'pct', 'dias'].includes(f) ? 'num' : ''} ${cls || ''}">${tot ? celda(sum(rows, k), f) : i === 0 ? 'Totales' : ''}</td>`).join('')}</tr></tfoot>` : ''}
-        </table></div>
-        <footer class="rep-foot muted">${int(rows.length)} ${rows.length === 1 ? 'renglón' : 'renglones'}</footer>
+        <div id="repCuerpo"></div>
       </article>`;
+    const clase = (f, cls) => `${['money', 'int', 'pct', 'dias'].includes(f) ? 'num' : ''} ${cls || ''}`;
+    const cuerpo = () => {
+      const sel = $$('[data-fk]', $('#salida')).filter((s) => s.value);
+      const t = $('#fTexto') ? $('#fTexto').value.trim().toLowerCase() : '';
+      const rows = todas.filter((x) => sel.every((s) => String(x[s.dataset.fk]) === s.value)
+        && (!t || cols.some(([k, , f]) => String(csvValor(x[k], f)).toLowerCase().includes(t))));
+      const filtrado = sel.length > 0 || !!t;
+      $('#repFiltros').textContent = filtrado ? ' · Filtro: ' + [...sel.map((s) => s.selectedOptions[0].textContent), t ? `“${t}”` : ''].filter(Boolean).join(', ') : '';
+      ultimo = { r, p, rows, cols };
+      const mezcla = mezclaUnidades(rows);
+      const totaliza = (k, tot) => tot && !(mezcla && COL_CANTIDAD.has(k));
+      const hayTotales = cols.some((c) => totaliza(c[0], c[3]));
+      const resumen = r.resumen(rows, p)
+        .filter(([k]) => verCostos || !/margen|valor|costo|mermas|efecto/i.test(k))
+        .map(([k, v, d]) => (mezcla && /^(unidades|entradas|salidas)$/i.test(k) && r.id !== 'bajas') ? [k, '—', 'mezcla unidades distintas'] : [k, v, mezcla && /unidades$/.test(d || '') ? '' : d]);
+      $('#repCuerpo').innerHTML = `<div class="rep-kpis">${resumen.map(([k, v, d]) => `<div><span class="label">${esc(k)}</span><b>${v}</b>${d ? `<small class="muted">${esc(d)}</small>` : ''}</div>`).join('')}</div>
+        ${!filtrado && rows.length && porDia && porDia.some((x) => Number(x.importe) > 0) ? graficaDias(porDia) : ''}
+        ${rows.length && r.barras && (verCostos || !COL_COSTO.has(r.barras.valor)) ? graficaBarras(rows, r.barras) : ''}
+        <div class="table-wrap"><table class="rep-table"><thead><tr>${cols.map(([, t2, f, , cls]) => `<th class="${clase(f, cls)}">${esc(t2)}</th>`).join('')}</tr></thead>
+          <tbody>${rows.length ? rows.map((x) => `<tr>${cols.map(([k, , f, , cls]) => `<td class="${clase(f, cls)}">${celda(x[k], f)}</td>`).join('')}</tr>`).join('')
+            : emptyRow(cols.length, 'Sin datos para estos parámetros', ' Prueba con otro periodo o filtro.')}</tbody>
+          ${rows.length && hayTotales ? `<tfoot><tr>${cols.map(([k, , f, tot, cls], i) => `<td class="${clase(f, cls)}">${totaliza(k, tot) ? celda(sum(rows, k), f) : i === 0 ? 'Totales' : ''}</td>`).join('')}</tr></tfoot>` : ''}
+        </table></div>
+        <footer class="rep-foot muted">${int(rows.length)} ${rows.length === 1 ? 'renglón' : 'renglones'}${mezcla && cols.some((c) => c[3] && COL_CANTIDAD.has(c[0])) ? ' · Las cantidades no se suman porque mezclan productos o unidades distintas.' : ''}</footer>`;
       $('#btnCsv').disabled = !rows.length; $('#btnPrint').disabled = false;
-    } catch (e) { if (marca.isConnected) $('#salida').innerHTML = `<div class="notice bad">${esc(e.message)}</div>`; }
+    };
+    $$('[data-fk]', $('#salida')).forEach((s) => s.addEventListener('change', cuerpo));
+    if ($('#fTexto')) $('#fTexto').addEventListener('input', debounce(() => { if ($('#repCuerpo')) cuerpo(); }, 200));
+    cuerpo();
   };
 
   const exportar = () => {
     if (!ultimo) return;
-    const { r, p, rows } = ultimo;
-    const q = (v) => /[",\n;]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
-    const lineas = [r.cols.map((c) => q(c[1])).join(','), ...rows.map((x) => r.cols.map(([k, , f]) => q(csvValor(x[k], f))).join(','))];
-    const blob = new Blob(['﻿' + lineas.join('\r\n')], { type: 'text/csv;charset=utf-8' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `lotesmart_${r.id}_${r.params.includes('periodo') ? p.desde + '_' + p.hasta : hoyISO()}.csv`;
-    document.body.append(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-    toast('Reporte exportado.');
+    const { r, p, rows, cols } = ultimo;
+    descargarCsv(`lotesmart_${r.id}_${r.params.includes('periodo') ? p.desde + '_' + p.hasta : hoyISO()}.csv`, cols, rows);
   };
 
   $$('[data-rep]').forEach((b) => b.addEventListener('click', () => {
@@ -1888,7 +2281,7 @@ document.addEventListener('mouseover', (e) => {
   const t = e.target.closest('[data-tip]');
   if (!t) { tip.hidden = true; return; }
   const [a, b, c] = t.dataset.tip.split('|');
-  tip.innerHTML = `<b>${a}</b><span>${b}</span>${c ? `<small>${c}</small>` : ''}`;
+  tip.innerHTML = `<b>${esc(a)}</b><span>${esc(b)}</span>${c ? `<small>${esc(c)}</small>` : ''}`;
   tip.hidden = false;
   const r = t.getBoundingClientRect();
   const x = Math.min(window.innerWidth - tip.offsetWidth - 8, Math.max(8, r.left + r.width / 2 - tip.offsetWidth / 2));
@@ -1903,7 +2296,7 @@ window.addEventListener('scroll', () => { tip.hidden = true; }, { passive: true 
 async function paginaUsuarios() {
   view.innerHTML = `<div class="page-head"><div><h1>Usuarios y permisos</h1>
       <p>Asigna el rol de cada persona y decide qué puede hacer cada rol. Los cambios aplican en la siguiente acción del usuario.</p></div></div>
-    <div class="card"><div class="card-head"><h2>Usuarios</h2><div class="toolbar"><span class="muted" id="cuentaU"></span>
+    <div class="card"><div class="card-head"><h2>Usuarios</h2><div class="toolbar"><label class="search">${icon('search')}<input class="input" id="qU" type="search" placeholder="Nombre, correo o rol" aria-label="Consultar usuarios"></label><span class="muted" id="cuentaU"></span>
       <button class="btn primary" type="button" id="btnNuevoU">${icon('plus')}Nuevo usuario</button></div></div>
       <div class="table-wrap"><table><thead><tr><th>Nombre</th><th>Correo</th><th>Rol</th><th>Estado</th><th class="hide-sm">Alta</th><th class="num">Acciones</th></tr></thead><tbody id="rowsU">${loadingRow(6)}</tbody></table></div></div>
     <div class="card"><div class="card-head"><h2>Permisos por rol</h2><span class="muted">Marca o desmarca: se guarda al momento</span></div>
@@ -1918,8 +2311,10 @@ async function paginaUsuarios() {
     } catch (e) { if (marca.isConnected) $('#rowsU').innerHTML = emptyRow(6, 'No se pudo cargar', ' ' + e.message); return; }
     if (!marca.isConnected) return;
     const rolNombre = (id) => (roles.find((r) => r.id_rol === id) || {}).nombre || '—';
-    $('#cuentaU').textContent = pl(usuarios.length, 'usuario', 'usuarios');
-    $('#rowsU').innerHTML = usuarios.map((u) => `<tr class="${u.activo ? '' : 'off'}" data-id="${u.id_usuario}">
+    const t = $('#qU').value.trim().toLowerCase();
+    const visibles = usuarios.filter((u) => !t || [u.nombre, u.email, rolNombre(u.id_rol)].join(' ').toLowerCase().includes(t));
+    $('#cuentaU').textContent = pl(visibles.length, 'usuario', 'usuarios');
+    $('#rowsU').innerHTML = !visibles.length ? emptyRow(6, 'Sin resultados', '') : visibles.map((u) => `<tr class="${u.activo ? '' : 'off'}" data-id="${u.id_usuario}">
       <td><div class="prod-cell"><span class="avatar" style="width:28px;height:28px;font-size:.7rem">${esc(iniciales(u.nombre))}</span><b>${esc(u.nombre)}</b>${u.email === (auth.user && auth.user.email) ? ' <span class="tag" style="background:var(--accent-soft);color:var(--accent-strong)">Tú</span>' : ''}</div></td>
       <td class="mono nw">${esc(u.email)}</td>
       <td><select class="input" data-rol style="min-width:150px" aria-label="Rol de ${esc(u.nombre)}">${roles.map((r) => `<option value="${r.id_rol}"${r.id_rol === u.id_rol ? ' selected' : ''}>${esc(r.nombre)}</option>`).join('')}</select></td>
@@ -1941,6 +2336,7 @@ async function paginaUsuarios() {
     } catch (e) { fallo(e); }
     cargar();
   };
+  $('#qU').addEventListener('input', debounce(() => { if (marca.isConnected) cargar(); }, 250));
   $('#rowsU').addEventListener('change', (e) => {
     const sel = e.target.closest('[data-rol]'); if (!sel) return;
     const u = usuarios.find((x) => String(x.id_usuario) === sel.closest('tr').dataset.id);
@@ -1959,21 +2355,22 @@ async function paginaUsuarios() {
     }
     if (a.dataset.action === 'activar') guardar(u, { activo: true }, `${u.nombre} activado.`);
     if (a.dataset.action === 'eliminarU') {
-      if (!await confirmar({ title: 'Eliminar alta pendiente', message: `Se borrará el alta de <b>${esc(u.nombre)}</b> (${esc(u.email)}). Todavía no había entrado nunca a LoteSmart.`, okLabel: 'Eliminar', danger: true })) return;
-      try { await db.rpc('usuario_eliminar', conUsuario({ p_id_usuario: u.id_usuario })); toast('Alta eliminada.'); } catch (err) { fallo(err); }
+      const motivo = await confirmar({ title: 'Eliminar alta pendiente', message: `Se quitará el alta de <b>${esc(u.nombre)}</b> (${esc(u.email)}), que nunca ha entrado a LoteSmart. Queda guardada en el <b>Histórico</b>.`, okLabel: 'Eliminar', danger: true, reason: 'Motivo de la eliminación' });
+      if (!motivo) return;
+      try { await db.rpc('usuario_eliminar', conUsuario({ p_id_usuario: u.id_usuario, p_motivo: motivo })); toast('Alta movida al histórico.'); } catch (err) { fallo(err); }
       cargar();
     }
   });
   // Alta de usuarios: el administrador elige correo, nombre, rol y una contraseña temporal.
   $('#btnNuevoU').addEventListener('click', () => {
-    const temporal = 'Lote-' + Math.random().toString(36).slice(2, 6) + Math.floor(100 + Math.random() * 900);
+    const temporal = claveTemporal();
     formModal({ title: 'Nuevo usuario', okLabel: 'Dar de alta',
       notice: 'La persona entrará con este correo y la contraseña temporal. Después puede cambiarla en <b>Mi cuenta</b>.',
       fields: [
         { name: 'nombre', label: 'Nombre completo (así firmará)', required: true, minLen: 3, max: 80, full: true, placeholder: 'Luis Pérez' },
         { name: 'email', label: 'Correo', type: 'email', required: true, max: 160, full: true, pattern: /^[^@\s]+@[^@\s]+\.[^@\s]+$/, patternMsg: 'Escribe un correo válido.' },
         { name: 'id_rol', label: 'Rol', type: 'select', required: true, options: async () => roles.map((r) => [r.id_rol, r.nombre + (r.descripcion ? ' · ' + r.descripcion : '')]) },
-        { name: 'password', label: 'Contraseña temporal', required: true, minLen: 6, max: 72, mono: true, value: temporal, help: 'Mínimo 6 caracteres. Cópiala para dársela a la persona.' }
+        { name: 'password', label: 'Contraseña temporal', required: true, minLen: MIN_PASS, max: 72, mono: true, value: temporal, help: `Mínimo ${MIN_PASS} caracteres. Cópiala para dársela a la persona: se le pedirá cambiarla al entrar.` }
       ],
       values: { id_rol: (roles.find((r) => r.clave === 'VENDEDOR') || roles[0] || {}).id_rol },
       onSubmit: async (d) => {
@@ -2040,7 +2437,7 @@ function paginaConexion(mensaje = '') {
       <ol class="steps">
         <li>En Supabase abre <b>SQL Editor</b>, pega el archivo <code>lotesmart_supabase.sql</code> y pulsa <b>Run</b>.</li>
         <li>Ve a <b>Project Settings → API</b> y copia la <b>Project URL</b> y la clave <b>publishable</b> (o <b>anon public</b>).</li>
-        <li>Pégalas aquí y pulsa <b>Conectar</b>. Después inicia sesión o crea tu cuenta.</li>
+        <li>Pégalas aquí y pulsa <b>Conectar</b>. Después inicia sesión.</li>
       </ol>
       <div class="field"><label for="cUrl">Project URL</label><input class="input mono" id="cUrl" placeholder="https://abcdefgh.supabase.co" value="${esc(cfg.url)}" autocomplete="off"></div>
       <div class="field"><label for="cKey">Clave publishable (o anon public)</label><textarea class="input mono" id="cKey" rows="3" placeholder="sb_publishable_… o eyJhbGciOi…" style="min-height:80px">${esc(cfg.key)}</textarea></div>
@@ -2057,8 +2454,8 @@ function paginaConexion(mensaje = '') {
       await auth.llamar('settings');
       store.set('url', url); store.set('key', key);
       if (antes !== url) auth.limpiar();
-      setConn(true); toast('Conexión lista.'); router();
-    } catch (e) { setConn(false); paginaConexion(e.message); }
+      toast('Conexión lista.'); router();
+    } catch (e) { paginaConexion(e.message); }
   });
 }
 
@@ -2078,17 +2475,16 @@ function paginaLogin(mensaje = '', modo = 'entrar') {
       </div>
     </section>
     <section class="login-form card">
-      <div><h1>${modo === 'crear' ? 'Crea tu cuenta' : modo === 'recuperar' ? 'Recupera tu contraseña' : 'Bienvenido de nuevo'}</h1>
-        <p class="muted" style="margin:6px 0 0">${modo === 'crear' ? 'Tu nombre firmará cada venta, merma y cambio que registres.' : modo === 'recuperar' ? 'Te enviaremos un enlace para crear una contraseña nueva.' : 'Entra con tu correo y contraseña.'}</p></div>
+      <div><h1>${modo === 'recuperar' ? 'Recupera tu contraseña' : 'Bienvenido de nuevo'}</h1>
+        <p class="muted" style="margin:6px 0 0">${modo === 'recuperar' ? 'Te enviaremos un enlace para crear una contraseña nueva.' : 'Entra con tu correo y contraseña.'}</p></div>
       ${mensaje ? `<div class="notice ${/revisa|enviamos|cerraste/i.test(mensaje) ? '' : 'bad'}">${esc(mensaje)}</div>` : ''}
       <form id="fLogin" novalidate style="display:flex;flex-direction:column;gap:14px">
-        ${modo === 'crear' ? `<div class="field" data-field="nombre"><label for="lNombre">Nombre completo</label><input class="input" id="lNombre" name="nombre" autocomplete="name" maxlength="80" placeholder="Ana López"><span class="err"></span></div>` : ''}
         <div class="field" data-field="email"><label for="lEmail">Correo</label><input class="input" id="lEmail" name="email" type="email" autocomplete="username" value="${esc(correo)}" placeholder="tu@empresa.mx"><span class="err"></span></div>
         ${modo !== 'recuperar' ? `<div class="field" data-field="password"><label for="lPass">Contraseña</label>
-          <div style="position:relative"><input class="input" id="lPass" name="password" type="password" autocomplete="${modo === 'crear' ? 'new-password' : 'current-password'}" style="padding-right:84px">
+          <div style="position:relative"><input class="input" id="lPass" name="password" type="password" autocomplete="current-password" style="padding-right:84px">
           <button type="button" class="btn ghost sm" id="lVer" style="position:absolute;right:4px;top:50%;transform:translateY(-50%)">Mostrar</button></div>
-          ${modo === 'crear' ? '<span class="help">Mínimo 6 caracteres.</span>' : ''}<span class="err"></span></div>` : ''}
-        <button class="btn primary" type="submit" id="lGo" style="padding:11px">${modo === 'crear' ? 'Crear cuenta' : modo === 'recuperar' ? 'Enviar enlace' : 'Iniciar sesión'}</button>
+          <span class="err"></span></div>` : ''}
+        <button class="btn primary" type="submit" id="lGo" style="padding:11px">${modo === 'recuperar' ? 'Enviar enlace' : 'Iniciar sesión'}</button>
       </form>
       <div class="login-links">
         ${modo === 'entrar' ? '<button type="button" class="link" data-modo="recuperar">¿Olvidaste tu contraseña?</button>' : '<button type="button" class="link" data-modo="entrar">Volver a iniciar sesión</button>'}
@@ -2100,14 +2496,13 @@ function paginaLogin(mensaje = '', modo = 'entrar') {
   if ($('#lConn')) $('#lConn').addEventListener('click', () => paginaConexion());
   if ($('#lVer')) $('#lVer').addEventListener('click', () => { const i = $('#lPass'); i.type = i.type === 'password' ? 'text' : 'password'; $('#lVer').textContent = i.type === 'password' ? 'Mostrar' : 'Ocultar'; });
   const marcar = (name, msg) => { const f = $(`[data-field="${name}"]`); if (!f) return; f.classList.toggle('invalid', !!msg); $('.err', f).textContent = msg || ''; };
-  setTimeout(() => { if ($('.login') && $('.login').contains(document.activeElement)) return; const f = modo === 'crear' ? $('#lNombre') : (correo && $('#lPass')) || $('#lEmail'); f && f.focus(); }, 30);
+  setTimeout(() => { if ($('.login') && $('.login').contains(document.activeElement)) return; const f = (correo && $('#lPass')) || $('#lEmail'); f && f.focus(); }, 30);
   $('#fLogin').addEventListener('submit', async (e) => {
     e.preventDefault();
-    const email = $('#lEmail').value.trim(), pass = $('#lPass') ? $('#lPass').value : '', nombre = $('#lNombre') ? $('#lNombre').value.trim() : '';
+    const email = $('#lEmail').value.trim(), pass = $('#lPass') ? $('#lPass').value : '';
     let ok = true;
     marcar('email', /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) ? '' : 'Escribe un correo válido.'); if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) ok = false;
-    if (modo !== 'recuperar') { const m = !pass ? 'Escribe tu contraseña.' : modo === 'crear' && pass.length < 6 ? 'Mínimo 6 caracteres.' : ''; marcar('password', m); if (m) ok = false; }
-    if (modo === 'crear') { const m = nombre.length < 3 ? 'Escribe tu nombre (mínimo 3 letras).' : ''; marcar('nombre', m); if (m) ok = false; }
+    if (modo !== 'recuperar') { const m = !pass ? 'Escribe tu contraseña.' : ''; marcar('password', m); if (m) ok = false; }
     if (!ok) return;
     const b = $('#lGo'); b.disabled = true; b.textContent = 'Un momento…';
     try {
@@ -2130,13 +2525,13 @@ async function leerRetornoAuth() {
     return true;
   } catch (e) { toast(e.message, true); return false; }
 }
-function cambiarContrasena() {
+function cambiarContrasena(obligatorio = false) {
   formModal({ title: 'Nueva contraseña', okLabel: 'Guardar contraseña',
-    fields: [{ name: 'p1', label: 'Nueva contraseña', type: 'password', required: true, minLen: 6, full: true }, { name: 'p2', label: 'Repite la contraseña', type: 'password', required: true, full: true }],
+    notice: obligatorio === true ? 'Entraste con una contraseña temporal. Crea una propia antes de seguir.' : '',
+    fields: [{ name: 'p1', label: 'Nueva contraseña', type: 'password', required: true, minLen: MIN_PASS, full: true }, { name: 'p2', label: 'Repite la contraseña', type: 'password', required: true, full: true }],
     onSubmit: async (d) => {
       if (d.p1 !== d.p2) throw new ApiError('Las contraseñas no coinciden.');
-      let res = await fetch(cfg.url + '/auth/v1/user', { method: 'PUT', headers: { apikey: cfg.key, Authorization: 'Bearer ' + auth.session.access_token, 'Content-Type': 'application/json' }, body: JSON.stringify({ password: d.p1 }) });
-      if (!res.ok) throw new ApiError('No se pudo cambiar la contraseña. Usa al menos 6 caracteres.');
+      await auth.cambiarCuenta({ password: d.p1, data: { cambiar_password: false } });
       toast('Contraseña actualizada.');
     } });
 }
@@ -2147,7 +2542,7 @@ function miCuenta() {
     fields: [
       { name: 'nombre', label: 'Nombre (así firmas ventas, mermas y cambios)', required: true, minLen: 3, max: 80, full: true },
       { name: 'email', label: 'Correo', disabled: true, full: true },
-      { name: 'p1', label: 'Nueva contraseña (déjala vacía para no cambiarla)', type: 'password', full: true, minLen: 6 },
+      { name: 'p1', label: 'Nueva contraseña (déjala vacía para no cambiarla)', type: 'password', full: true, minLen: MIN_PASS },
       { name: 'p2', label: 'Repite la nueva contraseña', type: 'password', full: true }
     ],
     notice: auth.perfil ? `Tu rol: <b>${esc(auth.perfil.rol_nombre)}</b>. Solo un administrador puede cambiarlo.` : '',
@@ -2157,9 +2552,8 @@ function miCuenta() {
       await db.rpc('mi_nombre', { p_nombre: d.nombre });
       const body = { data: { nombre: d.nombre } };
       if (d.p1) body.password = d.p1;
-      const res = await fetch(cfg.url.replace(/\/+$/, '') + '/auth/v1/user', { method: 'PUT',
-        headers: { apikey: cfg.key, Authorization: 'Bearer ' + auth.session.access_token, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-      if (!res.ok) throw new ApiError(d.p1 ? 'No se pudo guardar. La contraseña debe tener al menos 6 caracteres y ser distinta a la actual.' : 'No se pudo guardar el nombre.');
+      if (d.p1) body.data.cambiar_password = false;
+      await auth.cambiarCuenta(body);
       await auth.renovar();          // nuevo token con el nombre actualizado
       await cargarPerfil();
       pintaPie();
@@ -2174,7 +2568,8 @@ async function entrarApp() {
   toast(`Hola, ${auth.nombre}.`);
   if (auth.perfil.rol === 'CONSULTA') toast('Tu rol es Consulta: puedes ver y generar reportes, pero no registrar. Pide más permisos a un administrador.');
   if (!location.hash || location.hash === '#') history.replaceState(null, '', '#' + inicio()[0]);
-  router();
+  await router();
+  if (auth.user && auth.user.user_metadata && auth.user.user_metadata.cambiar_password) cambiarContrasena(true);
 }
 async function cerrarSesion() {
   if (!await confirmar({ title: 'Cerrar sesión', message: `Saldrás de LoteSmart en este navegador. Para volver a entrar necesitarás tu correo y contraseña.`, okLabel: 'Cerrar sesión' })) return;
@@ -2202,10 +2597,12 @@ const RUTAS = [
   ['productos', 'Productos', 'tag', () => paginaCatalogo('productos')],
   ['proveedores', 'Proveedores', 'truck', () => paginaCatalogo('proveedores')],
   ['clientes', 'Clientes', 'users', () => paginaCatalogo('clientes')],
+  ['unidades', 'Unidades', 'scale', paginaUnidades],
   ['Análisis y control'],
   ['reportes', 'Reportes', 'chart', paginaReportes],
   ['trazabilidad', 'Trazabilidad', 'route', paginaTrazabilidad],
   ['auditoria', 'Auditoría', 'log', paginaAuditoria, 'auditoria.ver'],
+  ['historico', 'Histórico', 'archive', paginaHistorico, 'auditoria.ver'],
   ['usuarios', 'Usuarios y permisos', 'users', paginaUsuarios, 'usuarios.administrar']
 ];
 RUTAS.find((r) => r[0] === 'reportes').push('reportes.ver');
@@ -2244,6 +2641,7 @@ async function router(mensaje) {
     catch (e) { if (!auth.session) return paginaLogin(e.message); fallo(e); return; }
   }
   modoAuth(false);
+  document.body.classList.toggle('sin-costos', !puede('costos.ver'));
   pintaNav(); pintaPie();
   revisarCaducados();
   const nombre = (location.hash || '#' + inicio()[0]).slice(1);
