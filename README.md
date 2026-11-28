@@ -6,7 +6,8 @@
   <a href="https://lotesmart.onrender.com"><img alt="Demo en vivo" src="https://img.shields.io/badge/demo-lotesmart.onrender.com-0B8468?style=for-the-badge"></a>
   <img alt="Supabase" src="https://img.shields.io/badge/Supabase-Auth%20%C2%B7%20Storage%20%C2%B7%20API-3ECF8E?style=for-the-badge&logo=supabase&logoColor=white">
   <img alt="PostgreSQL" src="https://img.shields.io/badge/PostgreSQL-3FN%20%C2%B7%20RLS-336791?style=for-the-badge&logo=postgresql&logoColor=white">
-  <img alt="Pruebas" src="https://img.shields.io/badge/pruebas%20SQL-57%2F57-1E7B45?style=for-the-badge">
+  <img alt="Pruebas" src="https://img.shields.io/badge/pruebas%20SQL-57%2F57%20%C2%B7%2053%2F53-1E7B45?style=for-the-badge">
+  <img alt="Versión" src="https://img.shields.io/badge/versi%C3%B3n-2.0-C98A12?style=for-the-badge">
 </p>
 
 <p align="center">
@@ -14,7 +15,8 @@
   <a href="#instalación-paso-a-paso">Instalación</a> ·
   <a href="#cómo-funciona-fefo">Cómo funciona FEFO</a> ·
   <a href="#base-de-datos">Base de datos</a> ·
-  <a href="#roles-y-permisos">Roles</a>
+  <a href="#roles-y-permisos">Roles</a> ·
+  <a href="#novedades-de-la-versión-20">Novedades 2.0</a>
 </p>
 
 ---
@@ -39,13 +41,30 @@ Es la versión web del documento técnico de LoteSmart (originalmente Java + MyS
 
 ---
 
+## Novedades de la versión 2.0
+
+| | Qué cambió |
+|---|---|
+| 🗂️ **Histórico de eliminados** | Todo lo que se elimina se guarda antes completo (quién, cuándo y por qué) y se puede **restaurar** desde la nueva pantalla **Histórico**. |
+| 💰 **Costos protegidos** | Nuevo permiso **Ver costos**: sin él no se ven costos de compra, márgenes ni valor del inventario. Un Vendedor ya no los ve. |
+| 🔐 **Alta de cuentas en el servidor** | La función `crear-usuario` (Supabase Edge Function) crea las cuentas que da de alta el administrador, así se puede **cerrar el registro público**. |
+| 🔑 **Contraseña temporal** | Quien entra por primera vez con una contraseña temporal debe cambiarla. |
+| 🧾 **Comprobante de venta** | Cada venta tiene un comprobante interno (no fiscal) para imprimir o guardar como PDF. |
+| 📊 **11 reportes** | Se suman *Existencias por lote*, *Productos por reordenar* y *Bajas, cancelaciones y eliminados*. Los resultados se filtran antes de exportar. |
+| 🛡️ **Más validaciones** | Teléfono y fecha dentro del RFC, nombres de firma únicos y aviso si **otra persona modificó el registro** mientras lo editabas. |
+| 📜 **Auditoría inmutable** | Guarda el antes y el después completos de cada cambio y no se puede modificar ni borrar, ni siquiera desde SQL. |
+
+---
+
 ## Contenido
 
+- [Novedades de la versión 2.0](#novedades-de-la-versión-20)
 - [Funciones](#funciones)
 - [Cómo funciona FEFO](#cómo-funciona-fefo)
 - [Roles y permisos](#roles-y-permisos)
 - [Arquitectura](#arquitectura)
 - [Base de datos](#base-de-datos)
+- [Histórico de eliminados](#histórico-de-eliminados)
 - [Seguridad](#seguridad)
 - [Instalación paso a paso](#instalación-paso-a-paso)
 - [Actualizaciones de la base de datos](#actualizaciones-de-la-base-de-datos)
@@ -61,7 +80,7 @@ Es la versión web del documento técnico de LoteSmart (originalmente Java + MyS
 
 | | |
 |---|---|
-| <img src="docs/img/ventas_fefo.webp" alt="Ventas con simulación FEFO"> | **Ventas con FEFO**<br>Armas el carrito, pulsas **Simular FEFO** y ves de qué lote sale cada unidad antes de registrar. La venta se guarda completa o no se guarda (transacción). Una venta no se edita: se **cancela con motivo** y cada unidad regresa al lote exacto del que salió. |
+| <img src="docs/img/ventas_fefo.webp" alt="Ventas con simulación FEFO"> | **Ventas con FEFO**<br>Armas el carrito, pulsas **Simular FEFO** y ves de qué lote sale cada unidad antes de registrar. La venta se guarda completa o no se guarda (transacción). Una venta no se edita: se **cancela con motivo** y cada unidad regresa al lote exacto del que salió. Cada venta tiene su **comprobante imprimible**. |
 | <img src="docs/img/lotes.webp" alt="Lotes con semáforo de caducidad"> | **Lotes**<br>Cada entrada de mercancía es un lote con código, caducidad, cantidad y costo. Semáforo: **rojo** < 30 días, **amarillo** 30–60, **verde** > 60, más caducados, agotados y bloqueados. Desde aquí registras **mermas**, **ajustes** por conteo físico, **bloqueos** por retiro sanitario y **Reabastecer**, que llena solo el proveedor y el costo de la última entrada. |
 
 ### Catálogos (altas, bajas, modificaciones, listado y consulta)
@@ -69,22 +88,25 @@ Es la versión web del documento técnico de LoteSmart (originalmente Java + MyS
 - **Productos:** SKU, unidad de medida, precio, stock mínimo para la alerta de reorden, **vida útil mínima para vender** y **foto**. Botón **Recibir** para registrar mercancía nueva sin volver a capturar todo.
 - **Proveedores:** RFC validado, razón social y teléfono.
 - **Clientes:** nombre, RFC opcional, teléfono y correo.
+- **Unidades de medida:** alta, cambio y eliminación (si ningún producto las usa).
 - Las bajas son **lógicas** y reversibles. Un registro con historial no se borra: se da de baja.
+- Lo que sí se elimina (por ejemplo, una captura errónea) pide un **motivo** y va al [histórico](#histórico-de-eliminados), de donde se puede restaurar.
+- Si dos personas editan el mismo registro a la vez, el segundo en guardar recibe un aviso en lugar de sobrescribir el cambio del primero.
 
 ### Análisis y control
 
 | | |
 |---|---|
-| <img src="docs/img/reportes.webp" alt="Reporteador"> | **Reporteador** con 8 reportes, periodo libre, totales, gráfica, **Exportar CSV** (Excel) e **Imprimir / PDF**: ventas del periodo, ventas por producto, ventas por cliente, inventario valorizado, lotes por caducar, mermas y ajustes, entradas por proveedor y kárdex con saldo acumulado. |
-| <img src="docs/img/trazabilidad.webp" alt="Trazabilidad por lote"> | **Trazabilidad** eligiendo producto y lote de una lista: a qué clientes llegó, cuántas unidades, con qué folio y teléfono. También al revés: qué lotes recibió un cliente. |
-| <img src="docs/img/auditoria.webp" alt="Auditoría"> | **Auditoría automática**: cada alta, cambio, baja, cancelación y eliminación queda registrada con usuario y hora, con el antes y el después de cada campo. Nadie la puede editar. |
+| <img src="docs/img/reportes.webp" alt="Reporteador"> | **Reporteador** con 11 reportes, periodo libre, totales, gráfica, filtro del resultado, **Exportar CSV** (Excel) e **Imprimir / PDF**: ventas del periodo, ventas por producto, ventas por cliente, inventario valorizado, lotes por caducar, mermas y ajustes, entradas por proveedor, kárdex con saldo acumulado, existencias por lote, productos por reordenar y bajas, cancelaciones y eliminados. Costos y márgenes solo aparecen con el permiso **Ver costos**. |
+| <img src="docs/img/trazabilidad.webp" alt="Trazabilidad por lote"> | **Trazabilidad** eligiendo producto y lote de una lista: a qué clientes llegó, cuántas unidades, con qué folio y teléfono. También al revés: qué lotes recibió un cliente. Se puede exportar a CSV e imprimir. |
+| <img src="docs/img/auditoria.webp" alt="Auditoría"> | **Auditoría automática**: cada alta, cambio, baja, cancelación, eliminación y restauración queda registrada con usuario y hora, con el antes y el después de cada campo. Nadie la puede editar ni borrar. Junto a ella está el **Histórico** de eliminados, con botón **Restaurar**. |
 | <img src="docs/img/usuarios.webp" alt="Usuarios y permisos"> | **Usuarios y permisos**: el administrador da de alta a cada persona, le asigna un rol, la desactiva y decide con casillas qué puede hacer cada rol. |
 
 ### En cualquier pantalla
 
 <img align="right" src="docs/img/movil.webp" alt="LoteSmart en el celular, modo oscuro" width="300">
 
-- **Inicio de sesión** con correo y contraseña (Supabase Auth), recuperación de contraseña y **Mi cuenta** para cambiar nombre y contraseña.
+- **Inicio de sesión** con correo y contraseña (Supabase Auth), recuperación de contraseña y **Mi cuenta** para cambiar nombre y contraseña. Con una contraseña temporal, la app pide cambiarla al entrar.
 - Funciona en **computadora y celular**, en modo **claro y oscuro**.
 - **Un solo archivo** (`index.html`): no hay que instalar nada ni compilar.
 - Mensajes de error claros en español, por ejemplo: *"Existencia insuficiente de Paracetamol: se pidieron 90, hay 80 vendibles"*.
@@ -118,7 +140,7 @@ Reglas que aplica en cada venta:
 
 ## Roles y permisos
 
-Solo los **administradores** dan de alta usuarios (**Usuarios y permisos → Nuevo usuario**: nombre, correo, rol y contraseña temporal). La pantalla de inicio no tiene "Crear cuenta", y una cuenta que alguien registre por fuera no recibe acceso.
+Solo los **administradores** dan de alta usuarios (**Usuarios y permisos → Nuevo usuario**: nombre, correo, rol y contraseña temporal). La cuenta la crea la función de servidor `crear-usuario`, ya confirmada, y la persona debe cambiar su contraseña al entrar por primera vez. La pantalla de inicio no tiene "Crear cuenta", y una cuenta que alguien registre por fuera no recibe acceso.
 
 | Permiso | Administrador | Almacén | Vendedor | Consulta |
 |---|:-:|:-:|:-:|:-:|
@@ -129,15 +151,17 @@ Solo los **administradores** dan de alta usuarios (**Usuarios y permisos → Nue
 | Mermas y ajustes | ✅ | ✅ | | |
 | Registrar ventas | ✅ | | ✅ | |
 | Cancelar ventas | ✅ | | | |
-| Eliminar registros definitivamente | ✅ | | | |
+| Eliminar registros (van al histórico) y restaurarlos | ✅ | | | |
+| Ver costos, márgenes y valor del inventario | ✅ | ✅ | | |
 | Reportes | ✅ | ✅ | ✅ | ✅ |
-| Auditoría | ✅ | | | |
+| Auditoría e Histórico | ✅ | | | |
 | Usuarios y permisos | ✅ | | | |
 
 - Todos pueden **consultar** catálogos, lotes, ventas y trazabilidad.
 - Cada rol ve en el menú solo lo que puede usar y entra directo a su primera pantalla (el Vendedor llega a Ventas).
 - Los permisos de cada rol se cambian con casillas, sin tocar código.
-- Siempre debe quedar al menos un administrador activo.
+- Siempre debe quedar al menos un administrador activo que ya pueda entrar.
+- Cada persona firma con un nombre único: nadie puede usar el nombre de otro ni nombres reservados como "sistema".
 
 ---
 
@@ -152,7 +176,10 @@ flowchart LR
     APP -->|inicio de sesión| AUTH["Supabase Auth"]
     APP -->|consultas y funciones RPC| API["API REST de Supabase<br/>(PostgREST)"]
     APP -->|fotos de productos| STO["Supabase Storage"]
+    APP -->|alta de cuentas| FN["Edge Function<br/>crear-usuario"]
+    FN -->|cuenta confirmada| AUTH
     API --> DB[("PostgreSQL<br/>tablas · triggers · vistas<br/>funciones · RLS")]
+    DB --- HIS[("Esquema historial<br/>eliminados")]
     AUTH -.->|perfil y rol| DB
 ```
 
@@ -162,7 +189,8 @@ flowchart LR
 | Datos y reglas | PostgreSQL en Supabase | Las reglas de negocio viven en la base de datos: valen aunque alguien use SQL directo. |
 | API | PostgREST de Supabase | Lecturas con vistas y escrituras con funciones RPC, sin servidor propio. |
 | Sesiones | Supabase Auth | Correo y contraseña, recuperación por correo, tokens que se renuevan solos. |
-| Fotos | Supabase Storage | Bucket público `productos`; la app reduce cada foto a 800 px antes de subirla. |
+| Fotos | Supabase Storage | Bucket público `productos`; la app reduce cada foto a 800 px antes de subirla. Solo quien edita el catálogo puede subirlas o cambiarlas. |
+| Alta de cuentas | Supabase Edge Function | `crear-usuario` crea la cuenta en el servidor, así se puede cerrar el registro público. La clave `service_role` nunca llega al navegador. |
 | Publicación | Render (sitio estático) | Gratis, se actualiza solo con cada cambio en `main`. |
 
 ---
@@ -231,6 +259,7 @@ erDiagram
 - **El total de la venta no se guarda:** se calcula en la vista `v_venta_resumen` a partir de sus movimientos, así nunca puede descuadrar.
 - `lote.cantidad_disponible` es la única redundancia, y es **controlada**: solo la cambia un trigger a partir de los movimientos; nadie la puede escribir a mano.
 - Roles y permisos en tablas (`rol`, `permiso`, `rol_permiso`, `usuario`), no en el código.
+- El **histórico de eliminados** vive en su propio esquema (`historial.registro_eliminado`), fuera de la API.
 
 <details>
 <summary><b>Reglas de negocio que cumple la base de datos</b></summary>
@@ -253,10 +282,36 @@ erDiagram
 | Lotes vencidos pasan a CADUCADO | `marcar_caducados()`, al entrar a la app (opcional: cada noche con `pg_cron`) |
 | Códigos únicos (SKU, RFC, lote por producto) | Restricciones `UNIQUE` |
 | Catálogos con historial no se borran | Triggers antes de eliminar + bajas lógicas |
-| Todo queda auditado | Trigger genérico `trg_auditar` en cada tabla |
+| Todo queda auditado, con el antes y el después | Trigger genérico `trg_auditar` en cada tabla |
+| La auditoría no se modifica ni se borra | Trigger `trg_aud_inmutable` |
+| Lo eliminado se guarda antes en el histórico | Trigger `zz_archivar`, en la misma transacción |
+| Ninguna tabla se puede vaciar con `TRUNCATE` | Trigger `trg_sin_truncate` |
+| Un lote caducado con movimientos no "revive" cambiando la fecha | Trigger antes de actualizar el lote |
+| Nadie sobrescribe el cambio de otra persona | Versión `actualizado_en` + `fn_exigir_version` |
+| Teléfono válido y fecha real dentro del RFC | Trigger `trg_validar_contacto` |
+| Costos y márgenes solo con permiso | `fn_costo()` y permisos por columna en `lote` |
 | Cada operación revisa el permiso del rol | `fn_exigir()` al inicio de cada función |
 
 </details>
+
+---
+
+## Histórico de eliminados
+
+Eliminar un producto, proveedor, cliente, lote, unidad, alta pendiente o permiso guarda **antes** una copia completa en `historial.registro_eliminado`: quién, cuándo y por qué. Lo hace un trigger en la misma transacción, así que si la copia falla, el registro no se borra.
+
+```mermaid
+flowchart LR
+    A["Eliminar<br/>(con motivo)"] --> B["Trigger zz_archivar<br/>copia la fila completa"]
+    B --> C[("historial.<br/>registro_eliminado")]
+    C -->|Restaurar| D["El registro vuelve<br/>con su mismo id"]
+    C -.->|consulta y exporta| E["Pantalla Histórico"]
+```
+
+- La pantalla **Histórico** (Administrador) lo consulta, lo exporta y **restaura** con un clic.
+- El esquema `historial` no está expuesto en la API y no se puede modificar ni borrar.
+- En el SQL Editor hay vistas por tabla, por ejemplo `historial.historial_producto`.
+- No sustituye a los respaldos.
 
 ---
 
@@ -266,6 +321,9 @@ erDiagram
 - **RLS activado** en todas las tablas: con sesión se puede leer; un usuario **desactivado** ya no ve ni registra nada.
 - **Nadie escribe directo en las tablas:** todas las altas, cambios y ventas pasan por funciones que validan el permiso del rol y firman la operación.
 - **La firma no se puede falsificar:** el nombre que queda en ventas y auditoría sale del perfil del usuario con sesión, no de lo que envíe el navegador.
+- **Costos protegidos:** sin el permiso *Ver costos*, la base de datos devuelve vacíos los costos, márgenes y valores; la columna de costo no se puede leer directo.
+- **Cuentas:** una cuenta solo se liga a su alta con el **correo confirmado**. Las altas del administrador pasan por la función de servidor `crear-usuario`, que revisa en la base de datos que quien llama pueda administrar usuarios.
+- **Fotos:** solo quien edita el catálogo puede subirlas o reemplazarlas, y desde la app ya no se borran.
 - La clave que va en `index.html` es la **publishable / anon**, que es pública por diseño. **Nunca** pongas ahí la clave `secret` / `service_role`.
 
 ---
@@ -279,7 +337,9 @@ erDiagram
 1. Crea un proyecto en [supabase.com](https://supabase.com).
 2. Abre **SQL Editor → New query**, pega todo [`sql/lotesmart_supabase.sql`](sql/lotesmart_supabase.sql) y pulsa **Run**.
    Esto crea las tablas, reglas, reportes, roles y datos de prueba.
-   > ⚠️ Ese script **reinicia** los datos de LoteSmart si lo vuelves a ejecutar. Para actualizar una instalación que ya tiene datos, usa las [actualizaciones](#actualizaciones-de-la-base-de-datos).
+   > ⚠️ Ese script **borra y recrea** las tablas de LoteSmart si lo vuelves a ejecutar. **Nunca** lo uses sobre datos reales. Para actualizar una instalación que ya tiene datos, usa las [actualizaciones](#actualizaciones-de-la-base-de-datos).
+
+   Después ejecuta [`sql/actualizacion_06_seguridad_historial.sql`](sql/actualizacion_06_seguridad_historial.sql): la app 2.0 la necesita.
 3. Crea **tu usuario administrador** en **Authentication → Users → Add user → Create new user**, con correo, contraseña y la casilla *Auto Confirm User*. La primera cuenta de la instalación queda como **Administrador**.
 4. En **Project Settings → API** copia la **Project URL** y la clave **publishable** (o *anon public*).
 
@@ -303,17 +363,21 @@ Si los dejas vacíos, la app los pide la primera vez que se abre.
    El archivo [`render.yaml`](render.yaml) crea un sitio estático gratuito que se actualiza solo con cada cambio en `main`.
 3. Copia el link que te da Render (por ejemplo `https://lotesmart.onrender.com`) y pégalo en Supabase → **Authentication → URL Configuration → Site URL**, y en **Redirect URLs** agrega el mismo link con `/**` al final. Así funcionan los correos de confirmación y de recuperar contraseña.
 
-### 4. Dar de alta al equipo
+### 4. Desplegar la función crear-usuario
 
-Entra como administrador y ve a **Usuarios y permisos → Nuevo usuario**. La app te muestra los datos de acceso para compartirlos.
+En Supabase → **Edge Functions → Deploy a new function → Via Editor**, ponle el nombre exacto **`crear-usuario`**, pega [`supabase/functions/crear-usuario/index.ts`](supabase/functions/crear-usuario/index.ts) y despliega. `SUPABASE_URL`, `SUPABASE_ANON_KEY` y `SUPABASE_SERVICE_ROLE_KEY` ya existen en el servidor: no hay que configurar nada más.
 
-> 💡 Para una demo rápida, desactiva *Confirm email* en **Authentication → Sign In / Providers → Email**: así las cuentas quedan listas al momento. **No** desactives *Allow new users to sign up*: la app lo usa para crear las cuentas que da de alta el administrador.
+### 5. Dar de alta al equipo
+
+Entra como administrador y ve a **Usuarios y permisos → Nuevo usuario**. La app te muestra los datos de acceso para compartirlos; la persona cambia su contraseña al entrar por primera vez.
+
+> 💡 Cuando compruebes que el alta funciona con `crear-usuario` (en **Edge Functions → crear-usuario → Logs** debe aparecer la llamada), desactiva **Authentication → Sign In / Providers → Allow new users to sign up** y deja activo *Confirm email*. Si la función no está desplegada, la app usa el registro público para crear la cuenta, y entonces ese registro debe seguir abierto.
 
 ---
 
 ## Actualizaciones de la base de datos
 
-Si instalaste una versión anterior y ya tienes datos, ejecuta en orden las actualizaciones que te falten. **Ninguna borra datos** y todas se pueden volver a ejecutar sin problema.
+Si instalaste una versión anterior y ya tienes datos, **haz un respaldo** y ejecuta en orden las actualizaciones que te falten. **Ninguna borra datos** y todas se pueden volver a ejecutar sin problema.
 
 | Archivo | Qué agrega |
 |---|---|
@@ -322,18 +386,22 @@ Si instalaste una versión anterior y ya tienes datos, ejecuta en orden las actu
 | [`actualizacion_03_roles.sql`](sql/actualizacion_03_roles.sql) | Roles de usuario y permisos. |
 | [`actualizacion_04_tablero.sql`](sql/actualizacion_04_tablero.sql) | El tablero solo lo ve el Administrador. |
 | [`actualizacion_05_alta_usuarios.sql`](sql/actualizacion_05_alta_usuarios.sql) | Solo los administradores dan de alta usuarios. |
+| [`actualizacion_06_seguridad_historial.sql`](sql/actualizacion_06_seguridad_historial.sql) | **Versión 2.0:** histórico de eliminados con restauración, permiso de costos, auditoría inmutable, reportes nuevos y validaciones. **Va siempre al final.** |
+
+Orden para pasar a la 2.0: **1)** respaldo, **2)** actualización 06, **3)** publicar el `index.html` nuevo (no funciona sin la 06), **4)** desplegar `crear-usuario`, **5)** probar un alta y cerrar el registro público.
+
+> ⚠️ Si vuelves a ejecutar una actualización anterior (sobre todo la 02 o la 03), ejecuta otra vez la 06.
 
 ---
 
 ## Pruebas
 
-[`tests/pruebas.sql`](tests/pruebas.sql) contiene **57 pruebas automáticas** de la base de datos: reglas de negocio, FEFO, cancelaciones, seguridad, roles, alta de usuarios y reportes. Ejecútalo en el SQL Editor después de instalar; debe terminar con:
+| Archivo | Qué prueba | Resultado esperado |
+|---|---|---|
+| [`tests/pruebas.sql`](tests/pruebas.sql) | Reglas de negocio, FEFO, cancelaciones, seguridad, roles, alta de usuarios y reportes | `57 de 57 aprobadas` |
+| [`tests/pruebas_06.sql`](tests/pruebas_06.sql) | Actualización 06: histórico y restauración, costos, auditoría, validaciones y reportes nuevos | `53 de 53 aprobadas` |
 
-```
-57 de 57 aprobadas
-```
-
-> Las pruebas modifican los datos de prueba. Al terminar, vuelve a ejecutar `lotesmart_supabase.sql` en un proyecto de pruebas, no en el de producción.
+> ⚠️ Las pruebas **modifican datos**. Ejecútalas solo en un **proyecto de pruebas**, nunca en el de producción, y al terminar vuelve a ejecutar `lotesmart_supabase.sql` y la 06 en ese proyecto de pruebas.
 
 ---
 
@@ -345,9 +413,14 @@ LoteSmart/
 ├── render.yaml                      # Publicación en Render como sitio estático
 ├── sql/
 │   ├── lotesmart_supabase.sql       # Instalación completa de la base de datos
-│   └── actualizacion_01 … 05.sql    # Actualizaciones que no borran datos
+│   ├── actualizacion_01 … 05.sql    # Actualizaciones que no borran datos
+│   └── actualizacion_06_seguridad_historial.sql  # Versión 2.0 (va al final)
+├── supabase/
+│   └── functions/crear-usuario/
+│       └── index.ts                 # Edge Function para crear cuentas
 ├── tests/
-│   └── pruebas.sql                  # 57 pruebas automáticas
+│   ├── pruebas.sql                  # 57 pruebas automáticas
+│   └── pruebas_06.sql               # 53 pruebas de la actualización 06
 └── docs/
     ├── banner.svg                   # Encabezado de este README
     └── img/                         # Capturas de pantalla
@@ -388,6 +461,24 @@ Es lo esperado: solo entra quien dio de alta un administrador. Dale de alta en <
 </details>
 
 <details>
+<summary><b>Eliminé algo por error. ¿Lo puedo recuperar?</b></summary>
+<br>
+Sí. Un administrador entra a <b>Histórico</b>, busca el registro y pulsa <b>Restaurar</b>: vuelve con su mismo id. Si dependía de otro registro que también se eliminó (por ejemplo, un lote de un producto eliminado), primero restaura el producto.
+</details>
+
+<details>
+<summary><b>¿Por qué un Vendedor no ve costos ni márgenes?</b></summary>
+<br>
+Desde la 2.0 los costos de compra, márgenes y valor del inventario requieren el permiso <b>Ver costos</b>, que de inicio tienen el Administrador y Almacén. Se puede conceder a otro rol con su casilla en <b>Usuarios y permisos</b>.
+</details>
+
+<details>
+<summary><b>Me salió "Otra persona modificó este registro mientras lo editabas".</b></summary>
+<br>
+Alguien guardó un cambio en ese mismo registro después de que abriste el formulario. Cierra, actualiza el listado y vuelve a hacer tu cambio: así no se pierde el de la otra persona.
+</details>
+
+<details>
 <summary><b>Los cambios no aparecen en la página publicada.</b></summary>
 <br>
 Recarga con <b>Ctrl + F5</b>. Si sigue igual, en Render entra al servicio <b>lotesmart → Manual Deploy → Deploy latest commit</b>.
@@ -396,5 +487,5 @@ Recarga con <b>Ctrl + F5</b>. Si sigue igual, en Render entra al servicio <b>lot
 ---
 
 <p align="center">
-  Hecho por <a href="https://github.com/MARCOXD18414">@MARCOXD18414</a> · LoteSmart · 2026
+  Hecho por <a href="https://github.com/MARCOXD18414">@MARCOXD18414</a> · LoteSmart 2.0 · 2026
 </p>
